@@ -84,8 +84,6 @@ V.State = {
 	Unloaded = false,
 	Visible = true,
 	Scale = 1,
-	Animations = true,
-	AnimationSpeed = 1,
 	BlurEnabled = false,
 	WatermarkVisible = false,
 	KeybindListVisible = false,
@@ -320,10 +318,6 @@ function Util.Lighten(color, amount)
 	return Util.LerpColor(color, Color3.new(1, 1, 1), Util.Clamp(amount, 0, 1))
 end
 
-function Util.WithAlpha(color, alpha)
-	return Color3.new(color.R, color.G, color.B)
-end
-
 function Util.ContrastText(color)
 	local luminance = 0.2126 * color.R + 0.7152 * color.G + 0.0722 * color.B
 	if luminance > 0.55 then
@@ -544,11 +538,7 @@ function V.Motion.After(seconds, callback)
 end
 
 function V.Motion.Apply(instance, properties)
-	for property, value in pairs(properties) do
-		pcall(function()
-			instance[property] = value
-		end)
-	end
+	applyImmediate(instance, properties)
 end
 
 -- Tween on the shared clock. Returns the tween so callers can cancel it.
@@ -3717,7 +3707,14 @@ function V.Search(window, query)
 		return
 	end
 
+	-- Entering search slides the results page in once; later keystrokes just
+	-- rebuild rows in place instead of re-running the transition.
+	local wasSearching = window.SearchPage.Visible
 	window.SearchPage.Visible = true
+	if not wasSearching and V.Motion.Enabled then
+		window.SearchPage.Position = UDim2.fromOffset(0, 8)
+		V.Motion.To(window.SearchPage, { Position = UDim2.fromOffset(0, 0) }, 0.18, V.Motion.Soft)
+	end
 	for _, tab in ipairs(window.Tabs) do
 		if tab.Page then
 			tab.Page.Visible = false
@@ -4203,14 +4200,23 @@ function V.CreateSection(parent, first, second)
 			end
 			return self
 		end
+		-- Cancel the previous fold and invalidate its restore callback, so fast
+		-- toggles never leave two Size tweens fighting over the card.
+		if self.HeightTween then
+			pcall(function()
+				self.HeightTween:Cancel()
+			end)
+		end
+		self.HeightToken = (self.HeightToken or 0) + 1
+		local token = self.HeightToken
 		if collapsed then
 			local height = math.floor(card.AbsoluteSize.Y)
 			card.ClipsDescendants = true
 			card.AutomaticSize = Enum.AutomaticSize.None
 			card.Size = UDim2.new(1, 0, 0, math.max(0, height))
-			V.Motion.To(card, { Size = UDim2.new(1, 0, 0, 0) }, 0.2)
+			self.HeightTween = V.Motion.To(card, { Size = UDim2.new(1, 0, 0, 0) }, 0.2)
 			V.Motion.After(0.2, function()
-				if self.Collapsed then
+				if self.HeightToken == token and self.Collapsed then
 					content.Visible = false
 					card.Size = UDim2.new(1, 0, 0, 0)
 					card.AutomaticSize = Enum.AutomaticSize.Y
@@ -4223,9 +4229,9 @@ function V.CreateSection(parent, first, second)
 			card.ClipsDescendants = true
 			card.AutomaticSize = Enum.AutomaticSize.None
 			card.Size = UDim2.new(1, 0, 0, 0)
-			V.Motion.To(card, { Size = UDim2.new(1, 0, 0, math.max(0, height)) }, 0.24)
+			self.HeightTween = V.Motion.To(card, { Size = UDim2.new(1, 0, 0, math.max(0, height)) }, 0.24)
 			V.Motion.After(0.24, function()
-				if not self.Collapsed then
+				if self.HeightToken == token and not self.Collapsed then
 					card.AutomaticSize = Enum.AutomaticSize.Y
 					card.Size = UDim2.new(1, 0, 0, 0)
 					card.ClipsDescendants = false
