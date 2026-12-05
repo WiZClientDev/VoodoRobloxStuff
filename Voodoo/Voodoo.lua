@@ -10,7 +10,7 @@
 
 	Loading
 	───────
-		local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/<you>/<repo>/main/voodoo/scripts/Voodoo.lua"))()
+		local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Voodoo/Voodoo.lua"))()
 
 		local Window = Library:Window({
 			Title = "VOODOO",
