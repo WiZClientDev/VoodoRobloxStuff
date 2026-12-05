@@ -2997,6 +2997,8 @@ function V.CreateWindow(first, second)
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(0, V.Layout.HeaderHeight),
 		Size = UDim2.new(1, 0, 1, -V.Layout.HeaderHeight),
+		-- Keeps the search page's slide-in inside the window's rounded corner.
+		ClipsDescendants = true,
 		ZIndex = 5,
 	})
 	body.Parent = content
@@ -3376,25 +3378,29 @@ function V.CreateWindow(first, second)
 			V.CloseAllPopups(self)
 		end
 		-- Release every element this window owned so configs, search and the
-		-- flag table do not keep pointing at destroyed rows.
-		for index = #V.Registry, 1, -1 do
-			local element = V.Registry[index]
-			if element and element.Window == self then
-				pcall(element.Destroy, element)
+		-- flag table do not keep pointing at destroyed rows. The instances stay
+		-- alive until the close animation ends, otherwise the window blanks out
+		-- and then shrinks.
+		local function releaseElements()
+			for index = #V.Registry, 1, -1 do
+				local element = V.Registry[index]
+				if element and element.Window == self then
+					pcall(element.Destroy, element)
+				end
 			end
+		end
+		local function dispose()
+			releaseElements()
+			pcall(function()
+				container:Destroy()
+			end)
 		end
 		-- Close with the same motion as hide, then remove the instances.
 		if V.Motion.Enabled and window.OpenScale then
 			V.Motion.To(window.OpenScale, { Scale = 0.94 }, 0.12, V.Motion.Soft, Enum.EasingDirection.In)
-			V.Motion.After(0.12, function()
-				pcall(function()
-					container:Destroy()
-				end)
-			end)
+			V.Motion.After(0.12, dispose)
 		else
-			pcall(function()
-				container:Destroy()
-			end)
+			dispose()
 		end
 		for _, tab in ipairs(self.Tabs) do
 			V.ReleaseConnections(tab)
@@ -3528,7 +3534,7 @@ function V.CollectSearchResults(window, query)
 	end
 
 	for _, entry in ipairs(V.SearchIndex or {}) do
-		if entry.Window == window then
+		if entry.Window == window and (not entry.Element or entry.Element.Visible ~= false) then
 			local score = V.ScoreMatch(query, entry.Title)
 			local descScore = V.ScoreMatch(query, entry.Desc) * 0.6
 			local flagScore = V.ScoreMatch(query, entry.Flag) * 0.5

@@ -43,7 +43,7 @@ already-loaded Voodoo before trying its URL.
 ```lua
 local Window = Library:Window({
     Title = "VOODOO",
-    Subtitle = "v1.0.0",
+    Subtitle = "v1.1.0",
     Icon = "rbxassetid://0",          -- optional
     Theme = "Voodoo",                  -- see Library.ThemeOrder
     Accent = Color3.fromRGB(139, 92, 246),
