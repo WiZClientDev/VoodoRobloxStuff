@@ -276,11 +276,17 @@ Library:GetAnimationSpeed()
 ```
 
 `Library.Motion` exposes the presets used internally (`Fast`, `Base`, `Slow`,
-`Ease`, `Soft`, `Pop`) plus `Duration(seconds)`, `To(instance, properties,
-seconds, style)` and `Pop(instance, from, seconds)`, so your own code can move at
-the same rhythm. The speed multiplier scales every duration together, and with
-animations off every helper writes its final value instead of tweening, so
-nothing can be left half-finished.
+`Ease`, `Soft`, `Pop`) plus `To(instance, properties, seconds, style)`,
+`Pop(instance, from, seconds)`, `Duration(seconds)` and `After(seconds, fn)`, so
+your own code can move at the same rhythm. `To` takes unscaled seconds and
+applies the multiplier itself; `Duration` returns the scaled length and `After`
+schedules a callback on that same clock, which is how the library keeps
+"restore the layout after the tween" steps in sync at any speed. With animations
+off every helper writes its final value instead of tweening, so nothing can be
+left half-finished.
+
+The speed multiplier is visual only: a notification keeps its real `Duration`
+and keeps pausing on hover even with animations off.
 
 ## Themes
 

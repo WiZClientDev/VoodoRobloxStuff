@@ -17,7 +17,7 @@
 
 		local Window = Library:Window({
 			Title = "VOODOO",
-			Subtitle = "v1.0.0 — made by you",
+			Subtitle = "v1.1.0 — made by you",
 			Icon = "rbxassetid://0",
 			ToggleKey = Enum.KeyCode.RightShift,
 			Theme = "Voodoo",                 -- see Library.Themes
@@ -448,30 +448,22 @@ end
 -- All animation goes through this one function so a missing TweenService (or a
 -- broken one) still results in the final property values being applied.
 
-function Util.Tween(instance, properties, duration, style, direction, delayTime)
-	duration = duration or 0.14
-	-- Every tween in the library goes through here, so the motion switch and
-	-- speed multiplier apply to hover fades too, not only to Motion.To calls.
-	if V.Motion then
-		if not V.Motion.Enabled then
-			for property, value in pairs(properties) do
-				pcall(function()
-					instance[property] = value
-				end)
-			end
-			return nil
-		end
-		local speed = V.Motion.Speed or 1
-		if speed > 0 then
-			duration = duration / speed
-		end
+-- Applies every property at once. Used when motion is off or the executor has
+-- no TweenService, so callers always end up at their final state.
+local function applyImmediate(instance, properties)
+	for property, value in pairs(properties) do
+		pcall(function()
+			instance[property] = value
+		end)
 	end
+end
+
+-- Animates exactly as asked: no motion switch and no speed multiplier. Only
+-- timers that must stay honest use this (a notification's lifetime).
+function Util.TweenRaw(instance, properties, duration, style, direction, delayTime)
+	duration = duration or 0.14
 	if not V.Services.TweenService then
-		for property, value in pairs(properties) do
-			pcall(function()
-				instance[property] = value
-			end)
-		end
+		applyImmediate(instance, properties)
 		return nil
 	end
 	local info = TweenInfo.new(
@@ -486,17 +478,30 @@ function Util.Tween(instance, properties, duration, style, direction, delayTime)
 		return V.Services.TweenService:Create(instance, info, properties)
 	end)
 	if not ok or not tween then
-		for property, value in pairs(properties) do
-			pcall(function()
-				instance[property] = value
-			end)
-		end
+		applyImmediate(instance, properties)
 		return nil
 	end
 	pcall(function()
 		tween:Play()
 	end)
 	return tween
+end
+
+-- Every animated transition in the library goes through here, so the motion
+-- switch and speed multiplier apply to hover fades too, not only Motion.To.
+function Util.Tween(instance, properties, duration, style, direction, delayTime)
+	duration = duration or 0.14
+	if V.Motion then
+		if not V.Motion.Enabled then
+			applyImmediate(instance, properties)
+			return nil
+		end
+		local speed = V.Motion.Speed or 1
+		if speed > 0 then
+			duration = duration / speed
+		end
+	end
+	return Util.TweenRaw(instance, properties, duration, style, direction, delayTime)
 end
 
 -- ── motion ─────────────────────────────────────────────────────────────────
@@ -523,6 +528,19 @@ function V.Motion.Duration(seconds)
 		speed = 1
 	end
 	return math.max(0.01, (seconds or V.Motion.Base) / speed)
+end
+
+-- Schedules a callback on the same scaled clock as the tween it accompanies
+-- (restoring AutomaticSize, hiding a faded frame, destroying a popup).
+function V.Motion.After(seconds, callback)
+	if not callback then
+		return
+	end
+	if not V.Motion.Enabled then
+		task.delay(0, callback)
+		return
+	end
+	task.delay(V.Motion.Duration(seconds), callback)
 end
 
 function V.Motion.Apply(instance, properties)
@@ -598,7 +616,7 @@ function V.Motion.Ripple(instance, x, y, color)
 		Size = UDim2.fromOffset(math.floor(diameter), math.floor(diameter)),
 		BackgroundTransparency = 1,
 	}, 0.45, V.Motion.Soft)
-	task.delay(0.5, function()
+	V.Motion.After(0.5, function()
 		pcall(function()
 			circle:Destroy()
 		end)
@@ -606,13 +624,6 @@ function V.Motion.Ripple(instance, x, y, color)
 	return circle
 end
 
-function V.Motion.Cancel(tween)
-	if tween then
-		pcall(function()
-			tween:Cancel()
-		end)
-	end
-end
 
 -- ── signals ────────────────────────────────────────────────────────────────
 
@@ -1814,24 +1825,24 @@ function V.SetScale(scale)
 end
 
 function V.SetAnimations(enabled)
-	V.State.Animations = enabled and true or false
-	V.Motion.Enabled = V.State.Animations
-	return V.State.Animations
+	-- V.Motion owns this state outright; the getters read it directly so that a
+	-- manual Library.Motion.Enabled = false is reflected everywhere at once.
+	V.Motion.Enabled = enabled and true or false
+	return V.Motion.Enabled
 end
 
 function V.SetAnimationSpeed(speed)
 	speed = V.Util.Clamp(tonumber(speed) or 1, 0.25, 3)
-	V.State.AnimationSpeed = speed
 	V.Motion.Speed = speed
-	return speed
+	return V.Motion.Speed
 end
 
 function V.GetAnimations()
-	return V.State.Animations
+	return V.Motion.Enabled
 end
 
 function V.GetAnimationSpeed()
-	return V.State.AnimationSpeed
+	return V.Motion.Speed
 end
 
 -- ── watermark ──────────────────────────────────────────────────────────────
@@ -3199,7 +3210,7 @@ function V.CreateWindow(first, second)
 			end
 		elseif scale and not instant and V.Motion.Enabled then
 			V.Motion.To(scale, { Scale = 0.94 }, 0.12, V.Motion.Soft, Enum.EasingDirection.In)
-			task.delay(0.12, function()
+			V.Motion.After(0.12, function()
 				if visibilityToken == token and not window.Visible then
 					container.Visible = false
 				end
@@ -3385,7 +3396,7 @@ function V.CreateWindow(first, second)
 		-- Close with the same motion as hide, then remove the instances.
 		if V.Motion.Enabled and window.OpenScale then
 			V.Motion.To(window.OpenScale, { Scale = 0.94 }, 0.12, V.Motion.Soft, Enum.EasingDirection.In)
-			task.delay(0.12, function()
+			V.Motion.After(0.12, function()
 				pcall(function()
 					container:Destroy()
 				end)
@@ -3466,7 +3477,6 @@ function V.CreateWindow(first, second)
 	local openScale = V.Util.New("UIScale", { Name = "VoodooOpenScale", Scale = 0.94 })
 	openScale.Parent = container
 	window.OpenScale = openScale
-	window.EntranceScale = openScale
 	V.Motion.To(openScale, { Scale = 1 }, 0.26, V.Motion.Pop)
 
 	if options.SettingsTab then
@@ -4199,7 +4209,7 @@ function V.CreateSection(parent, first, second)
 			card.AutomaticSize = Enum.AutomaticSize.None
 			card.Size = UDim2.new(1, 0, 0, math.max(0, height))
 			V.Motion.To(card, { Size = UDim2.new(1, 0, 0, 0) }, 0.2)
-			task.delay(0.2, function()
+			V.Motion.After(0.2, function()
 				if self.Collapsed then
 					content.Visible = false
 					card.Size = UDim2.new(1, 0, 0, 0)
@@ -4209,12 +4219,12 @@ function V.CreateSection(parent, first, second)
 			end)
 		else
 			content.Visible = true
-			local height = math.floor(content.AbsoluteSize.Y + 8)
+			local height = math.floor(content.AbsoluteSize.Y)
 			card.ClipsDescendants = true
 			card.AutomaticSize = Enum.AutomaticSize.None
 			card.Size = UDim2.new(1, 0, 0, 0)
 			V.Motion.To(card, { Size = UDim2.new(1, 0, 0, math.max(0, height)) }, 0.24)
-			task.delay(0.24, function()
+			V.Motion.After(0.24, function()
 				if not self.Collapsed then
 					card.AutomaticSize = Enum.AutomaticSize.Y
 					card.Size = UDim2.new(1, 0, 0, 0)
@@ -5278,7 +5288,7 @@ function V.HighlightElement(element)
 		V.Util.Corner(overlay, 5)
 		overlay.Parent = row
 		V.Util.Tween(overlay, { BackgroundTransparency = 1 }, 1.1)
-		task.delay(1.2, function()
+		V.Motion.After(1.2, function()
 			pcall(function()
 				overlay:Destroy()
 			end)
@@ -5940,7 +5950,7 @@ function V.CreatePopup(window, anchor, size, options)
 			V.Motion.To(motionScale, { Scale = 0.95 }, 0.1, V.Motion.Soft, Enum.EasingDirection.In)
 		end
 		V.Motion.To(popup, { BackgroundTransparency = 0.4 }, 0.1, V.Motion.Soft, Enum.EasingDirection.In)
-		task.delay(0.1, dispose)
+		V.Motion.After(0.1, dispose)
 	end
 
 	table.insert(V.Popups, entry)
@@ -8761,7 +8771,7 @@ function V.Notify(first, second, third)
 				V.Motion.To(motionScale, { Scale = 0.94 }, 0.16, V.Motion.Soft, Enum.EasingDirection.In)
 			end
 			V.Motion.To(frame, { BackgroundTransparency = 0.4 }, 0.16)
-			task.delay(0.2, function()
+			V.Motion.After(0.2, function()
 				pcall(function()
 					frame:Destroy()
 				end)
@@ -8784,7 +8794,7 @@ function V.Notify(first, second, third)
 
 		if descriptor.Duration > 0 then
 			-- Linear, so the bar is an honest timer instead of easing out.
-			local tween = V.Util.Tween(progressFill, { Size = UDim2.fromScale(0, 1) }, descriptor.Duration,
+			local tween = V.Util.TweenRaw(progressFill, { Size = UDim2.fromScale(0, 1) }, descriptor.Duration,
 				Enum.EasingStyle.Linear)
 			notification.ProgressTween = tween
 			if tween then
@@ -8929,7 +8939,7 @@ function V.HideTooltip()
 	local token = tooltipToken
 	V.Motion.To(frame, { BackgroundTransparency = 0.35 }, 0.1, V.Motion.Soft, Enum.EasingDirection.In)
 	V.Motion.To(tooltipLabel, { TextTransparency = 0.5 }, 0.1)
-	task.delay(0.1, function()
+	V.Motion.After(0.1, function()
 		if tooltipToken == token then
 			frame.Visible = false
 			frame.BackgroundTransparency = 0
@@ -9107,7 +9117,7 @@ function V.CreateDialog(first, second)
 		V.Motion.To(overlay, { BackgroundTransparency = 1 }, 0.16)
 		V.Motion.To(card, { BackgroundTransparency = 1 }, 0.16)
 		V.Motion.To(scale, { Scale = 0.94 }, 0.16, V.Motion.Soft, Enum.EasingDirection.In)
-		task.delay(0.18, function()
+		V.Motion.After(0.18, function()
 			pcall(function()
 				overlay:Destroy()
 			end)
@@ -9322,8 +9332,8 @@ function V.CollectConfig()
 			Theme = V.Theme.Name,
 			Accent = Util.ToHex(V.Theme.Colors.Accent),
 			Scale = V.State.Scale,
-			Animations = V.State.Animations,
-			AnimationSpeed = V.State.AnimationSpeed,
+			Animations = V.Motion.Enabled,
+			AnimationSpeed = V.Motion.Speed,
 			Watermark = V.State.WatermarkVisible,
 			Blur = V.State.BlurEnabled,
 			KeybindList = V.State.KeybindListVisible,
@@ -9692,7 +9702,7 @@ function V.BuildSettingsTab(window, options)
 	interface:Toggle({
 		Title = "Animations",
 		Desc = "Fade, slide and spring instead of snapping",
-		Default = V.State.Animations,
+		Default = V.Motion.Enabled,
 		NoFlag = true,
 		Callback = function(state)
 			V.SetAnimations(state)
@@ -9704,7 +9714,7 @@ function V.BuildSettingsTab(window, options)
 		Desc = "Higher is faster; 100% is the default",
 		Min = 0.25,
 		Max = 2,
-		Default = V.State.AnimationSpeed,
+		Default = V.Motion.Speed,
 		Step = 0.05,
 		NoFlag = true,
 		Format = function(value)
@@ -10066,11 +10076,11 @@ function Library:SetAnimations(enabled)
 end
 
 function Library:GetAnimations()
-	return V.State.Animations
+	return V.GetAnimations()
 end
 
 function Library:ToggleAnimations()
-	return V.SetAnimations(not V.State.Animations)
+	return V.SetAnimations(not V.GetAnimations())
 end
 
 function Library:SetAnimationSpeed(speed)
@@ -10078,7 +10088,7 @@ function Library:SetAnimationSpeed(speed)
 end
 
 function Library:GetAnimationSpeed()
-	return V.State.AnimationSpeed
+	return V.GetAnimationSpeed()
 end
 
 function Library:SetBlur(enabled)
