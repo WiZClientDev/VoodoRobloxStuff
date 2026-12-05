@@ -8,7 +8,7 @@ folder so the two never mix.
 | Path | Contents |
 | --- | --- |
 | `Voodoo/` | the library: `Voodoo.lua`, `example.lua` (demo menu) and `README.md` (full docs) |
-| everything else | one file per script, dropped straight into the repo root |
+| root `*.lua` | loose scripts, one file per script |
 
 ## Load the library
 

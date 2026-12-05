@@ -4,9 +4,9 @@
 	This is a complete demo hub: every element the library ships with is used
 	here once, plus a few working callbacks so you can see the API in context.
 
-	Execute this file with your executor inside any game. It downloads the
-	library from the URL below (the VoodoRobloxStuff repo), so nothing else has
-	to be hosted or pasted first.
+	Run this with an executor inside any game: it needs game:HttpGet, which
+	plain Studio does not allow. It downloads the library from the URL below
+	(the VoodoRobloxStuff repo), so nothing else has to be hosted or pasted.
 ]]
 
 -- Hosted copies: Voodoo/ in the VoodoRobloxStuff repo.
@@ -353,8 +353,12 @@ Teleport:Button({
 	Desc = "Queue this menu and reconnect",
 	Callback = function()
 		-- Queue the demo itself: it reloads the library and rebuilds every tab.
-		if queue_on_teleport then
-			pcall(queue_on_teleport, 'loadstring(game:HttpGet("' .. SELF_URL .. '"))()')
+		-- Synapse exposes the same function as syn.queue_on_teleport.
+		local queue = queue_on_teleport or (syn and syn.queue_on_teleport)
+		if not queue then
+			notify("Rejoin", "This executor cannot queue scripts after a teleport.", "Warning")
+		elseif not pcall(queue, 'loadstring(game:HttpGet("' .. SELF_URL .. '"))()') then
+			notify("Rejoin", "Could not queue the menu; re-execute it after teleporting.", "Warning")
 		end
 		pcall(function()
 			game:GetService("TeleportService"):Teleport(game.PlaceId, LocalPlayer)

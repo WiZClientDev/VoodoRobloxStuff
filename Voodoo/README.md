@@ -12,9 +12,9 @@ example.lua    a demo hub that uses every element
 README.md      this file
 ```
 
-The three files sit side by side. The hosted repository keeps them together in
-its `Voodoo/` folder; this working copy keeps them in `voodoo/scripts/` with
-the README one level up.
+The three files sit side by side, and nothing in them depends on the folder
+name: the repository keeps them together in `Voodoo/`, and a working copy that
+puts them in a `scripts/` folder with the README one level up loads the same.
 
 ## Load
 
@@ -27,10 +27,10 @@ The hosted copy lives in the `Voodoo/` folder of
 the repo's loose scripts. `example.lua` loads that URL directly, so the demo
 needs no other hosting.
 
-`voodoo/scripts/` is the copy you edit; the hosted `Voodoo/` folder is a
-snapshot of these files. After changing the library, copy the three files into
-the repo and push. raw.githubusercontent.com caches for about five minutes, so
-a new push can briefly serve the previous version.
+`Voodoo/` in the repository is a snapshot of the copy you edit. After changing
+the library, copy the three files into `Voodoo/` and push.
+raw.githubusercontent.com caches for about five minutes, so a new push can
+briefly serve the previous version.
 
 The library is also exposed as `getgenv().Voodoo` (and `_G.Voodoo`) after it
 loads, so a second script can reuse the same instance; `example.lua` reuses an
