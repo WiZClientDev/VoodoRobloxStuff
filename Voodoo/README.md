@@ -7,12 +7,14 @@ settings tab. No external UI dependency, no `loadstring` chain, no Drawing API �
 every pixel is an `Instance.new`.
 
 ```
-voodoo/
-├── scripts/
-│   ├── Voodoo.lua     the library (one file, under 10k lines, returns Library)
-│   └── example.lua    a demo hub that uses every element
-└── README.md          this file
+Voodoo.lua     the library (one file, under 10k lines, returns Library)
+example.lua    a demo hub that uses every element
+README.md      this file
 ```
+
+The three files sit side by side. The hosted repository keeps them together in
+its `Voodoo/` folder; this working copy keeps them in `voodoo/scripts/` with
+the README one level up.
 
 ## Load
 
@@ -22,8 +24,13 @@ local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZCl
 
 The hosted copy lives in the `Voodoo/` folder of
 [VoodoRobloxStuff](https://github.com/WiZClientDev/VoodoRobloxStuff), next to
-the repo's loose scripts. `scripts/example.lua` loads that URL directly, so the
-demo needs no other hosting.
+the repo's loose scripts. `example.lua` loads that URL directly, so the demo
+needs no other hosting.
+
+`voodoo/scripts/` is the copy you edit; the hosted `Voodoo/` folder is a
+snapshot of these files. After changing the library, copy the three files into
+the repo and push. raw.githubusercontent.com caches for about five minutes, so
+a new push can briefly serve the previous version.
 
 The library is also exposed as `getgenv().Voodoo` (and `_G.Voodoo`) after it
 loads, so a second script can reuse the same instance; `example.lua` reuses an

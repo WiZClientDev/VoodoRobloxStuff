@@ -9,12 +9,17 @@
 	to be hosted or pasted first.
 ]]
 
--- Hosted copy of the library: Voodoo/ in the VoodoRobloxStuff repo.
-local URL = "https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Voodoo/Voodoo.lua"
+-- Hosted copies: Voodoo/ in the VoodoRobloxStuff repo.
+local BASE = "https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Voodoo"
+local URL = BASE .. "/Voodoo.lua"       -- the library
+local SELF_URL = BASE .. "/example.lua" -- this menu, for the Rejoin button
+
+-- Executors provide getgenv(); plain Studio does not, so fall back to _G.
+local env = (getgenv and getgenv()) or _G
 
 -- If the library is already loaded, reuse that instance instead of downloading
 -- a second copy; otherwise fetch it from URL above.
-local Library = getgenv and getgenv().Voodoo
+local Library = env.Voodoo
 if not Library then
 	Library = loadstring(game:HttpGet(URL))()
 end
@@ -59,7 +64,7 @@ end
 
 -- Tiny working examples so the toggles do something visible.
 game:GetService("UserInputService").JumpRequest:Connect(function()
-	if getgenv().VoodooDemoInfiniteJump then
+	if env.VoodooDemoInfiniteJump then
 		local humanoid = getHumanoid()
 		if humanoid then
 			pcall(function()
@@ -151,7 +156,7 @@ Aim:Slider({
 	Step = 1,
 	Suffix = "°",
 	Callback = function(value)
-		getgenv().VoodooDemoAimFov = value
+		env.VoodooDemoAimFov = value
 	end,
 })
 
@@ -160,7 +165,7 @@ Aim:Dropdown({
 	Values = { "Head", "Torso", "Nearest" },
 	Default = "Head",
 	Callback = function(part)
-		getgenv().VoodooDemoAimPart = part
+		env.VoodooDemoAimPart = part
 	end,
 })
 
@@ -169,7 +174,7 @@ Aim:MultiDropdown({
 	Values = { "Head", "UpperTorso", "LowerTorso", "Arms", "Legs" },
 	Default = { "Head" },
 	Callback = function(parts)
-		getgenv().VoodooDemoHitboxes = parts
+		env.VoodooDemoHitboxes = parts
 	end,
 })
 
@@ -177,7 +182,7 @@ Aim:ColorPicker({
 	Title = "Highlight colour",
 	Default = Color3.fromRGB(255, 64, 64),
 	Callback = function(color)
-		getgenv().VoodooDemoHighlight = color
+		env.VoodooDemoHighlight = color
 	end,
 })
 
@@ -210,7 +215,7 @@ Trigger:Input({
 	Placeholder = "Name1, Name2",
 	Default = "",
 	Callback = function(text)
-		getgenv().VoodooDemoIgnore = text
+		env.VoodooDemoIgnore = text
 	end,
 })
 
@@ -310,7 +315,7 @@ Speed:Toggle({
 	Title = "Infinite jump",
 	Default = false,
 	Callback = function(state)
-		getgenv().VoodooDemoInfiniteJump = state
+		env.VoodooDemoInfiniteJump = state
 	end,
 })
 
@@ -345,10 +350,11 @@ Teleport:Button({
 Teleport:Divider("Server")
 Teleport:Button({
 	Title = "Rejoin",
-	Desc = "Queue the script and reconnect",
+	Desc = "Queue this menu and reconnect",
 	Callback = function()
+		-- Queue the demo itself: it reloads the library and rebuilds every tab.
 		if queue_on_teleport then
-			pcall(queue_on_teleport, 'loadstring(game:HttpGet("' .. URL .. '"))()')
+			pcall(queue_on_teleport, 'loadstring(game:HttpGet("' .. SELF_URL .. '"))()')
 		end
 		pcall(function()
 			game:GetService("TeleportService"):Teleport(game.PlaceId, LocalPlayer)
