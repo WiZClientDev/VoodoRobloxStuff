@@ -1,0 +1,296 @@
+# Voodoo
+
+A complete, self-contained Roblox interface library in one file. Dark glass
+styling, a sidebar with an accent tab indicator, floating dropdowns, HSV colour
+picker, keybind manager, notifications, dialogs, configurations and a built-in
+settings tab. No external UI dependency, no `loadstring` chain, no Drawing API —
+every pixel is an `Instance.new`.
+
+```
+voodoo/
+├── scripts/
+│   ├── Voodoo.lua     the library (one file, under 10k lines, returns Library)
+│   └── example.lua    a demo hub that uses every element
+└── README.md          this file
+```
+
+## Load
+
+```lua
+local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Voodoo/Voodoo.lua"))()
+```
+
+The hosted copy lives in the `Voodoo/` folder of
+[VoodoRobloxStuff](https://github.com/WiZClientDev/VoodoRobloxStuff), next to
+the repo's loose scripts. `scripts/example.lua` loads that URL directly, so the
+demo needs no other hosting.
+
+The library is also exposed as `getgenv().Voodoo` (and `_G.Voodoo`) after it
+loads, so a second script can reuse the same instance; `example.lua` reuses an
+already-loaded Voodoo before trying its URL.
+
+## Window
+
+```lua
+local Window = Library:Window({
+    Title = "VOODOO",
+    Subtitle = "v1.0.0",
+    Icon = "rbxassetid://0",          -- optional
+    Theme = "Voodoo",                  -- see Library.ThemeOrder
+    Accent = Color3.fromRGB(139, 92, 246),
+    Size = UDim2.fromOffset(640, 460),
+    ToggleKey = Enum.KeyCode.RightShift,
+    SettingsTab = true,                -- build the ready-made settings tab
+    MinSize = Vector2.new(470, 300),
+    MaxSize = Vector2.new(1400, 1000),
+    User = { Name = "you", Tag = "premium" },
+})
+```
+
+The positional form `Library:Window("Title", "Subtitle")` works too.
+
+| Method | Description |
+| --- | --- |
+| `Window:Tab(options)` / `:CreateTab` / `:AddTab` | add a tab |
+| `Window:SelectTab(tabOrIndex)` | switch tabs |
+| `Window:SetVisible(bool)` / `:Toggle()` | show or hide |
+| `Window:Minimize(bool)` | collapse to the title bar |
+| `Window:SetTitle(title, subtitle)` | update the header/sidebar text |
+| `Window:SetAccent(color)` / `:SetTheme(name)` | change the palette |
+| `Window:Search(text)` | programmatic search |
+| `Window:SettingsTab()` | build the settings tab on demand |
+| `Window:Notify(options)` / `:Dialog(options)` | shortcuts to the library API |
+| `Window:SaveConfig(name)` / `:LoadConfig(name)` | shortcuts |
+| `Window:Destroy()` | close this window |
+
+## Tabs and containers
+
+```lua
+local Main = Window:Tab({ Title = "Main", Icon = "star" })
+local Combat = Main:Section({ Title = "Combat" })
+Combat:Toggle({ Title = "Aimbot", Default = false, Callback = print })
+```
+
+* `Tab:Section({ Title = "..." })` creates a card. Every element created on the
+  tab afterwards lands in that card; `Tab:Toggle(...)` before any section creates
+  an unnamed card automatically.
+* `Tab:Tabbox({ Title = "..." })` returns a tabbox; `Tabbox:Tab("Name")` returns
+  a page that accepts every element method.
+* `Section` and tabbox pages expose the same element methods as a tab.
+* Every alias exists: `:AddToggle`, `:CreateToggle`, `:Groupbox`, `:TextBox`, ...
+
+## Elements
+
+Value elements (toggle, slider, dropdown, input, keybind, colour picker, progress)
+return an object with `:Set(value, silent)`, `:Get()` and `.Value`. Layout and
+feedback elements have their own helpers instead. Every element has:
+
+| Member | Meaning |
+| --- | --- |
+| `:Destroy()` | remove the row and its registrations |
+| `.Flag` | flag used by configs and `Library:Get` (nil when opted out) |
+| `.RowFrame` | the frame that holds the row |
+
+Flags are generated from the title when you do not pass one (`"Walk Speed"` →
+`walk_speed`); generated flags are unique. Pass `Flag = "my_flag"` to control it
+(reusing an explicit flag overwrites the previous owner), or
+`Flag = false` to opt out.
+
+### Toggle
+
+```lua
+local aimbot = Combat:Toggle({
+    Title = "Aimbot",
+    Desc = "Holds the camera on the closest target",
+    Default = false,
+    Keybind = Enum.KeyCode.E,        -- optional docked keybind
+    KeybindMode = "Toggle",
+    Callback = function(state) end,
+})
+aimbot:Toggle()
+aimbot:AddKeybind(Enum.KeyCode.Q, "Hold")
+```
+
+### Slider
+
+```lua
+Combat:Slider({
+    Title = "FOV",
+    Min = 10, Max = 400, Default = 120, Step = 1,
+    Suffix = "°",                     -- shown in the value box
+    Decimals = 0,                     -- or leave it derived from Step
+    Format = function(value) return value .. "°" end,  -- optional
+    Callback = function(value) end,
+})
+```
+Click the value box to type an exact number; drag the track or the knob
+otherwise: `:Set(n)`, `:Get()`, `:SetMinMax(min, max)`, `:SetStep(step)`.
+
+### Dropdown / MultiDropdown
+
+```lua
+Combat:Dropdown({
+    Title = "Aim part",
+    Values = { "Head", "Torso", "Nearest" },   -- array or { Label = value } map
+    Default = "Head",
+    Search = true,                    -- only shown automatically above 7 options
+    Callback = function(value) end,
+})
+
+Combat:MultiDropdown({
+    Title = "Hitboxes",
+    Values = { "Head", "Torso", "Arms" },
+    Default = { "Head" },
+    Callback = function(values) end,  -- a fresh array of selected values
+})
+```
+Methods: `:Set(value)`, `:Get()`, `:Refresh(newValues)`, `:Open()`, `:Close()`,
+`:IsOpen()`, `:SelectAll()`, `:Clear()`. Multi dropdowns also get Select All /
+Clear buttons inside the popup.
+
+### Input
+
+```lua
+Misc:Input({
+    Title = "Webhook",
+    Placeholder = "https://...",
+    Default = "",
+    Numeric = false,
+    Live = false,           -- true calls the callback on every keystroke
+    MaxLength = 200,
+    Callback = function(text) end,
+})
+```
+Methods: `:Set(text)`, `:Get()`, `:SetPlaceholder(text)`, `:Focus()`, `:Clear()`.
+
+### Keybind
+
+```lua
+Combat:Keybind({
+    Title = "Aim key",
+    Default = Enum.KeyCode.E,
+    Mode = "Toggle",        -- Toggle | Hold | Always
+    Callback = function(state) end,
+})
+```
+
+* **Toggle** flips a state on each press.
+* **Hold** calls back `true` while held, `false` on release.
+* **Always** calls back `true` on press only (one-shot).
+
+Click the key box, then press a key or mouse button. Escape clears the bind.
+Methods: `:SetKey`, `:GetKey`, `:SetMode`, `:GetMode`, `:SetState`, `:GetState`,
+`:IsActive`, `:Fire`.
+
+Toggles create synced keybinds with `Toggle:AddKeybind(key, mode)`.
+
+### Colour picker
+
+```lua
+Visuals:ColorPicker({
+    Title = "Box colour",
+    Default = Color3.fromRGB(255, 255, 255),
+    Alpha = true,
+    DefaultAlpha = 1,
+    Callback = function(color, alpha) end,
+})
+```
+The popup has an HSV square, hue bar, alpha bar, hex input, copy button and
+sixteen presets. Methods: `:Set(color, alpha)`, `:Get()`, `:GetAlpha()`,
+`:SetColor(color)`, `:Open()`, `:Close()`.
+
+### Buttons, labels and the rest
+
+```lua
+Tab:Button({ Title = "Run", Desc = "optional", Icon = nil, Callback = fn })
+Tab:Label("small muted text")
+Tab:Paragraph({ Title = "About", Content = "A longer explanation." })
+Tab:Divider("Section name")
+Tab:Space(12)
+Tab:Image({ Image = "rbxassetid://0", Height = 120 })
+Tab:Progress({ Title = "Loading", Value = 0.4, Text = "40%" })
+Tab:PlayerList({ Title = "Players", Height = 180, Search = true,
+                 Callback = function(player) end })
+```
+
+`Progress:Set(value, label, silent)` also takes an optional label; a boolean in
+the second position is treated as the silent flag.
+
+The player list shows avatar, display name, username, team colour and a live
+health bar; left click fires the callback, right click copies the username.
+Methods: `:Refresh()`, `:GetPlayers()`, `:SetHeight(n)`.
+
+## Library API
+
+```lua
+Library:Notify({ Title = "Hi", Content = "There", Type = "Success", Duration = 4 })
+Library:Dialog({ Title = "Sure?", Content = "...", Buttons = { "Yes", "No" },
+                 Callback = function(index) end })
+Library:Confirm({ Title = "Sure?", Content = "...", Callback = fn })
+
+Library:SetTheme("Midnight")        Library:GetTheme()
+-- SetWatermark(true, "text") keeps that text across visibility toggles;
+-- SetWatermark(true, false) returns to the built-in FPS/ping readout.
+Library:AddTheme("Mine", colors)    Library:SetAccent(color)
+Library:SetScale(1.1)               Library:GetScale()
+Library:SetBlur(true)               Library:SetWatermark(true)
+Library:SetKeybindList(true)        Library:ToggleKeybindList()
+
+Library:Get("walk_speed")           Library:Set("walk_speed", 32)
+Library:GetElement("walk_speed")    Library:GetElements()
+Library:FindElements("aim")         Library:GetFlags()
+
+Library:SaveConfig("pvp")           Library:LoadConfig("pvp")
+Library:ListConfigs()               Library:DeleteConfig("pvp")
+Library:EnableAutoSave("pvp", 30)   Library:SetConfigFolder("MyHub/configs")
+Library:Copy(text, label)           Library:OnUnload(fn)   Library:Unload()
+```
+
+`Notify` types: `Info`, `Success`, `Warning`, `Error`. Notifications stack in the
+top-right corner, pause their timer on hover and queue beyond five.
+
+## Themes
+
+`Voodoo`, `Midnight`, `Amethyst`, `Ocean`, `Rose`, `Forest`, `Blood`,
+`Graphite`, `Mono`, `Light`.
+
+`Library.Themes` holds each palette. A theme is a table of colours keyed
+`Background`, `Sidebar`, `Panel`, `PanelAlt`, `Hover`, `Outline`, `Divider`,
+`Text`, `Muted`, `Dim`, `Accent`, `Success`, `Warning`, `Danger`, `Shadow`,
+`Overlay`, `InputBg`, `Selection`, `Scrollbar`, `ScrollbarThumb`.
+
+## Configs
+
+Elements with a flag are saved automatically. Custom elements can provide:
+
+```lua
+function element.SaveValue(self) return { ... } end
+function element.LoadValue(self, value) end
+```
+
+Configs are JSON files in `Voodoo/configs/<name>.json` inside the executor
+workspace (the folder is created on demand). Without file IO the library keeps
+configs in memory so the buttons still work. The config also stores the theme,
+accent, UI scale, blur, watermark, keybind-list state and window size.
+
+## Behaviour worth knowing
+
+* Callbacks run in `pcall`; an error is printed and shown as a notification,
+  never breaking the UI.
+* `RightShift` toggles the window by default; clicking the ✖ closes it.
+* Drag the title bar to move the window, drag the ◢ corner to resize.
+* The sidebar search filters every tab and flagged element; results jump to the
+  element and flash it.
+* Missing executor functions (`gethui`, `protect_gui`, file IO, clipboard)
+  degrade gracefully; the library still loads in plain Studio.
+* `Library:Unload()` removes every GUI, connection, blur effect and global it
+  created.
+
+## Limits
+
+* Element behaviour depends on the executor exposing `UserInputService`,
+  `TweenService` and the standard services; these are available everywhere.
+* The library does not ship game-specific logic (aimbots, ESP, farms). It is the
+  interface layer; the callbacks are yours.
+* Icons are optional. Pass an `rbxassetid://` URL for an image icon or one of the
+  glyph names in `Library.Icons` for a text icon.
