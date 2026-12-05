@@ -4,10 +4,12 @@ A complete, self-contained Roblox interface library in one file. Dark glass
 styling, a sidebar with an accent tab indicator, floating dropdowns, HSV colour
 picker, keybind manager, notifications, dialogs, configurations and a built-in
 settings tab. No external UI dependency, no `loadstring` chain, no Drawing API —
-every pixel is an `Instance.new`.
+every pixel is an `Instance.new`. Windows grow in, tabs slide over, popups
+spring, accordions fold and notifications fade, all from one motion table that
+you can slow down or switch off in a single call.
 
 ```
-Voodoo.lua     the library (one file, under 10k lines, returns Library)
+Voodoo.lua     the library (one file, returns Library)
 example.lua    a demo hub that uses every element
 README.md      this file
 ```
@@ -95,6 +97,7 @@ feedback elements have their own helpers instead. Every element has:
 | Member | Meaning |
 | --- | --- |
 | `:Destroy()` | remove the row and its registrations |
+| `:SetVisible(bool)` / `:IsVisible()` | hide or show the row without losing its value |
 | `.Flag` | flag used by configs and `Library:Get` (nil when opted out) |
 | `.RowFrame` | the frame that holds the row |
 
@@ -240,6 +243,8 @@ Library:SetTheme("Midnight")        Library:GetTheme()
 -- SetWatermark(true, false) returns to the built-in FPS/ping readout.
 Library:AddTheme("Mine", colors)    Library:SetAccent(color)
 Library:SetScale(1.1)               Library:GetScale()
+Library:SetAnimations(true)         Library:GetAnimations()
+Library:ToggleAnimations()          Library:SetAnimationSpeed(1)
 Library:SetBlur(true)               Library:SetWatermark(true)
 Library:SetKeybindList(true)        Library:ToggleKeybindList()
 
@@ -255,6 +260,27 @@ Library:Copy(text, label)           Library:OnUnload(fn)   Library:Unload()
 
 `Notify` types: `Info`, `Success`, `Warning`, `Error`. Notifications stack in the
 top-right corner, pause their timer on hover and queue beyond five.
+
+## Motion
+
+Every transition in the library — window show/hide, tab switches, dropdown and
+colour popups, dialogs, notifications, tooltips, section accordions, toggle
+knobs, slider fills, button ripples — runs through one shared table:
+
+```lua
+Library:SetAnimations(false)      -- instant: final values applied immediately
+Library:SetAnimations(true)       -- back on (the default)
+Library:ToggleAnimations()
+Library:SetAnimationSpeed(1.5)    -- 1 is default, higher is faster (0.25–3)
+Library:GetAnimationSpeed()
+```
+
+`Library.Motion` exposes the presets used internally (`Fast`, `Base`, `Slow`,
+`Ease`, `Soft`, `Pop`) plus `Duration(seconds)`, `To(instance, properties,
+seconds, style)` and `Pop(instance, from, seconds)`, so your own code can move at
+the same rhythm. The speed multiplier scales every duration together, and with
+animations off every helper writes its final value instead of tweening, so
+nothing can be left half-finished.
 
 ## Themes
 
@@ -278,7 +304,8 @@ function element.LoadValue(self, value) end
 Configs are JSON files in `Voodoo/configs/<name>.json` inside the executor
 workspace (the folder is created on demand). Without file IO the library keeps
 configs in memory so the buttons still work. The config also stores the theme,
-accent, UI scale, blur, watermark, keybind-list state and window size.
+accent, UI scale, animation on/off and speed, blur, watermark, keybind-list
+state, window size and window position (re-clamped to the screen on load).
 
 ## Behaviour worth knowing
 
@@ -286,6 +313,7 @@ accent, UI scale, blur, watermark, keybind-list state and window size.
   never breaking the UI.
 * `RightShift` toggles the window by default; clicking the ✖ closes it.
 * Drag the title bar to move the window, drag the ◢ corner to resize.
+* Section headers fold their card with an accordion animation; click the ▾.
 * The sidebar search filters every tab and flagged element; results jump to the
   element and flash it.
 * Missing executor functions (`gethui`, `protect_gui`, file IO, clipboard)

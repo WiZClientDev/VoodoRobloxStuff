@@ -3,9 +3,12 @@
 		V O O D O O   —   a complete, self-contained Roblox UI library
 	═══════════════════════════════════════════════════════════════════════════
 
-	Version : 1.0.0
+	Version : 1.1.0
 	Style   : Voodoo — dark glass, accent tab indicator, dense rows, floating
 	          dropdowns, HSV colour picker, configs, keybind manager.
+	Motion  : one shared clock for window, tab, popup, dialog, notification,
+	          accordion and element transitions; Library:SetAnimations(false)
+	          applies every final value immediately.
 	Made for: executors (Solara / Wave / Delta / Fluxus / Synapse) and Studio.
 
 	Loading
@@ -62,7 +65,7 @@
 local V = {}
 
 V.Name = "Voodoo"
-V.Version = "1.0.0"
+V.Version = "1.1.0"
 V.Build = "2026.12.05"
 V.Debug = false
 
@@ -81,6 +84,8 @@ V.State = {
 	Unloaded = false,
 	Visible = true,
 	Scale = 1,
+	Animations = true,
+	AnimationSpeed = 1,
 	BlurEnabled = false,
 	WatermarkVisible = false,
 	KeybindListVisible = false,
@@ -445,6 +450,22 @@ end
 
 function Util.Tween(instance, properties, duration, style, direction, delayTime)
 	duration = duration or 0.14
+	-- Every tween in the library goes through here, so the motion switch and
+	-- speed multiplier apply to hover fades too, not only to Motion.To calls.
+	if V.Motion then
+		if not V.Motion.Enabled then
+			for property, value in pairs(properties) do
+				pcall(function()
+					instance[property] = value
+				end)
+			end
+			return nil
+		end
+		local speed = V.Motion.Speed or 1
+		if speed > 0 then
+			duration = duration / speed
+		end
+	end
 	if not V.Services.TweenService then
 		for property, value in pairs(properties) do
 			pcall(function()
@@ -476,6 +497,121 @@ function Util.Tween(instance, properties, duration, style, direction, delayTime)
 		tween:Play()
 	end)
 	return tween
+end
+
+-- ── motion ─────────────────────────────────────────────────────────────────
+-- Every duration and easing lives here. Turning motion off applies each final
+-- value immediately, and the speed multiplier scales the whole UI at once.
+
+V.Motion = {
+	Enabled = true,
+	Speed = 1,
+	Fast = 0.1,
+	Base = 0.16,
+	Slow = 0.26,
+	Ease = Enum.EasingStyle.Quint,
+	Soft = Enum.EasingStyle.Quad,
+	Pop = Enum.EasingStyle.Back,
+}
+
+function V.Motion.Duration(seconds)
+	if not V.Motion.Enabled then
+		return 0
+	end
+	local speed = V.Motion.Speed or 1
+	if speed <= 0 then
+		speed = 1
+	end
+	return math.max(0.01, (seconds or V.Motion.Base) / speed)
+end
+
+function V.Motion.Apply(instance, properties)
+	for property, value in pairs(properties) do
+		pcall(function()
+			instance[property] = value
+		end)
+	end
+end
+
+-- Tween on the shared clock. Returns the tween so callers can cancel it.
+function V.Motion.To(instance, properties, seconds, style, direction, delayTime)
+	if not instance then
+		return nil
+	end
+	if not V.Motion.Enabled then
+		V.Motion.Apply(instance, properties)
+		return nil
+	end
+	return V.Util.Tween(
+		instance,
+		properties,
+		seconds or V.Motion.Base,
+		style or V.Motion.Ease,
+		direction or Enum.EasingDirection.Out,
+		delayTime
+	)
+end
+
+-- One UIScale per instance, reused so repeated pops do not stack scales.
+function V.Motion.ScaleOf(instance)
+	if not instance then
+		return nil
+	end
+	local scale = instance:FindFirstChild("VoodooMotionScale")
+	if not scale then
+		scale = V.Util.New("UIScale", { Name = "VoodooMotionScale", Scale = 1 })
+		scale.Parent = instance
+	end
+	return scale
+end
+
+function V.Motion.Pop(instance, from, seconds)
+	local scale = V.Motion.ScaleOf(instance)
+	if not scale then
+		return nil
+	end
+	scale.Scale = from or 0.94
+	return V.Motion.To(scale, { Scale = 1 }, seconds or 0.2, V.Motion.Pop)
+end
+
+-- A circle that grows out of the click point and fades away, clipped by the
+-- button it belongs to. Used by buttons, tabs and the header controls.
+function V.Motion.Ripple(instance, x, y, color)
+	if not instance or not V.Motion.Enabled then
+		return nil
+	end
+	local size = instance.AbsoluteSize or Vector2.new(80, 24)
+	local diameter = math.max(12, math.max(size.X, size.Y) * 1.9)
+	local circle = V.Util.New("Frame", {
+		Name = "Ripple",
+		BackgroundColor3 = color or V.Theme.Colors.Text,
+		BackgroundTransparency = 0.82,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(x or 0, y or 0),
+		Size = UDim2.fromOffset(2, 2),
+		ZIndex = 0,
+	})
+	V.Util.Corner(circle, 999)
+	circle.Parent = instance
+	V.Motion.To(circle, {
+		Size = UDim2.fromOffset(math.floor(diameter), math.floor(diameter)),
+		BackgroundTransparency = 1,
+	}, 0.45, V.Motion.Soft)
+	task.delay(0.5, function()
+		pcall(function()
+			circle:Destroy()
+		end)
+	end)
+	return circle
+end
+
+function V.Motion.Cancel(tween)
+	if tween then
+		pcall(function()
+			tween:Cancel()
+		end)
+	end
 end
 
 -- ── signals ────────────────────────────────────────────────────────────────
@@ -1664,7 +1800,7 @@ function V.SetScale(scale)
 	scale = V.Util.Clamp(tonumber(scale) or 1, 0.6, 1.6)
 	V.State.Scale = scale
 	if V.UIScale then
-		V.Util.Tween(V.UIScale, { Scale = scale }, 0.18)
+		V.Motion.To(V.UIScale, { Scale = scale }, 0.24)
 	end
 	-- A larger scale shrinks the logical viewport, so existing windows may need
 	-- to shrink/re-centre to keep the title bar and grip reachable.
@@ -1675,6 +1811,27 @@ function V.SetScale(scale)
 			end
 		end
 	end
+end
+
+function V.SetAnimations(enabled)
+	V.State.Animations = enabled and true or false
+	V.Motion.Enabled = V.State.Animations
+	return V.State.Animations
+end
+
+function V.SetAnimationSpeed(speed)
+	speed = V.Util.Clamp(tonumber(speed) or 1, 0.25, 3)
+	V.State.AnimationSpeed = speed
+	V.Motion.Speed = speed
+	return speed
+end
+
+function V.GetAnimations()
+	return V.State.Animations
+end
+
+function V.GetAnimationSpeed()
+	return V.State.AnimationSpeed
 end
 
 -- ── watermark ──────────────────────────────────────────────────────────────
@@ -1812,7 +1969,12 @@ function V.SetWatermark(enabled, text)
 	end
 	local frame = buildWatermark()
 	if frame then
-		frame.Visible = V.State.WatermarkVisible
+		if V.State.WatermarkVisible and not frame.Visible then
+			frame.Visible = true
+			V.Motion.Pop(frame, 0.9, 0.2)
+		else
+			frame.Visible = V.State.WatermarkVisible
+		end
 		if V.State.WatermarkText and watermarkLabel then
 			watermarkLabel.Text = V.State.WatermarkText
 		end
@@ -1997,7 +2159,12 @@ function V.SetKeybindListVisible(visible)
 	V.State.KeybindListVisible = visible and true or false
 	local frame = buildKeybindList()
 	if frame then
-		frame.Visible = V.State.KeybindListVisible
+		if V.State.KeybindListVisible and not frame.Visible then
+			frame.Visible = true
+			V.Motion.Pop(frame, 0.9, 0.2)
+		else
+			frame.Visible = V.State.KeybindListVisible
+		end
 		V.RefreshKeybindList()
 	end
 end
@@ -2245,17 +2412,20 @@ local function createTab(window, first, second)
 					active and V.Theme.Colors.Accent or V.Theme.Colors.Muted,
 			}, 0.13)
 		end
-		V.Util.Tween(indicator, {
+		V.Motion.To(indicator, {
 			BackgroundTransparency = active and 0 or 1,
 			Size = UDim2.new(0, 2, 0, active and 14 or 6),
 			Position = UDim2.new(0, 0, 0.5, active and -7 or -3),
-		}, 0.16)
+		}, 0.22, active and V.Motion.Pop or V.Motion.Soft)
 	end
 
 	V.Connect(button.InputBegan, function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1
 			or input.UserInputType == Enum.UserInputType.Touch then
 			if not tab.Locked then
+				local mouse = V.Services.UserInputService:GetMouseLocation()
+				local origin = button.AbsolutePosition
+				V.Motion.Ripple(button, mouse.X - origin.X, mouse.Y - origin.Y, V.Theme.Colors.Accent)
 				window:SelectTab(tab)
 			end
 		end
@@ -2434,6 +2604,13 @@ function V.CreateWindow(first, second)
 	})
 	V.Util.Corner(main, V.Layout.Corner)
 	V.BindTheme(main, "BackgroundColor3", "Background")
+	-- White-to-grey vertical sheen multiplied over the theme colour: the window
+	-- gets a darker bottom edge without hardcoding any palette value.
+	local mainSheen = V.Util.New("UIGradient", {
+		Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(206, 206, 206)),
+		Rotation = 90,
+	})
+	mainSheen.Parent = main
 	main.Parent = container
 
 	local mainStroke = V.Util.Stroke(main, V.Theme.Colors.Outline, 1, 0.15)
@@ -2670,10 +2847,16 @@ function V.CreateWindow(first, second)
 			TextColor3 = V.Theme.Colors.Muted,
 			Text = glyph,
 			AutoButtonColor = false,
+			ClipsDescendants = true,
 			ZIndex = 6,
 		})
 		V.Util.Corner(button, 4)
 		button.Parent = footer
+		button.MouseButton1Down:Connect(function()
+			local mouse = V.Services.UserInputService:GetMouseLocation()
+			local origin = button.AbsolutePosition
+			V.Motion.Ripple(button, mouse.X - origin.X, mouse.Y - origin.Y, V.Theme.Colors.Text)
+		end)
 		button.MouseEnter:Connect(function()
 			V.Util.Tween(button, { BackgroundTransparency = 0.2 }, 0.1)
 		end)
@@ -2714,6 +2897,19 @@ function V.CreateWindow(first, second)
 		ZIndex = 5,
 	})
 	header.Parent = content
+
+	local headerDivider = V.Util.New("Frame", {
+		Name = "Divider",
+		BackgroundColor3 = V.Theme.Colors.Outline,
+		BackgroundTransparency = 0.5,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 0, 1, 0),
+		Size = UDim2.new(1, -8, 0, 1),
+		ZIndex = 5,
+	})
+	V.BindTheme(headerDivider, "BackgroundColor3", "Outline")
+	headerDivider.Parent = header
 
 	local headerTitle = V.Util.New("TextLabel", {
 		Name = "Title",
@@ -2760,10 +2956,16 @@ function V.CreateWindow(first, second)
 			TextColor3 = V.Theme.Colors.Muted,
 			Text = glyph,
 			AutoButtonColor = false,
+			ClipsDescendants = true,
 			ZIndex = 6,
 		})
 		V.Util.Corner(button, 5)
 		button.Parent = header
+		button.MouseButton1Down:Connect(function()
+			local mouse = V.Services.UserInputService:GetMouseLocation()
+			local origin = button.AbsolutePosition
+			V.Motion.Ripple(button, mouse.X - origin.X, mouse.Y - origin.Y, V.Theme.Colors.Text)
+		end)
 		button.MouseEnter:Connect(function()
 			V.Util.Tween(button, { BackgroundTransparency = 0.2, TextColor3 = V.Theme.Colors.Text }, 0.1)
 		end)
@@ -2866,6 +3068,8 @@ function V.CreateWindow(first, second)
 		dragging = true
 		dragStart = Vector2.new(input.Position.X, input.Position.Y)
 		startPosition = Vector2.new(container.Position.X.Offset, container.Position.Y.Offset)
+		-- Lift the shadow while the window is held, like a card picked up.
+		V.Motion.To(shadow, { BackgroundTransparency = 0.68 }, 0.15)
 	end
 
 	local function updateDrag(input)
@@ -2895,7 +3099,10 @@ function V.CreateWindow(first, second)
 	V.Connect(V.Services.UserInputService.InputEnded, function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1
 			or input.UserInputType == Enum.UserInputType.Touch then
-			dragging = false
+			if dragging then
+				dragging = false
+				V.Motion.To(shadow, { BackgroundTransparency = 0.78 }, 0.22)
+			end
 		end
 	end)
 
@@ -2914,6 +3121,12 @@ function V.CreateWindow(first, second)
 	})
 	V.BindTheme(grip, "TextColor3", "Dim")
 	grip.Parent = main
+	V.Connect(grip.MouseEnter, function()
+		V.Motion.To(grip, { TextColor3 = V.Theme.Colors.Accent }, 0.16)
+	end)
+	V.Connect(grip.MouseLeave, function()
+		V.Motion.To(grip, { TextColor3 = V.Theme.Colors.Dim }, 0.16)
+	end)
 
 	local resizing = false
 	local resizeStart
@@ -2955,9 +3168,13 @@ function V.CreateWindow(first, second)
 	end)
 
 	-- ── visibility ─────────────────────────────────────────────────────────
- 	local function applyVisible(visible)
+ 	local visibilityToken = 0
+
+	local function applyVisible(visible, instant)
+		visible = visible and true or false
+		visibilityToken = visibilityToken + 1
+		local token = visibilityToken
 		window.Visible = visible
-		container.Visible = visible
 		V.State.Visible = visible
 		if not visible and V.CloseAllPopups then
 			V.CloseAllPopups()
@@ -2966,6 +3183,29 @@ function V.CreateWindow(first, second)
 			pcall(function()
 				V.Services.UserInputService.MouseIconEnabled = true
 			end)
+		end
+		-- A short scale transition on the way in/out: the window grows out of its
+		-- centre instead of blinking, and shrinks back before it is hidden.
+		local scale = window.OpenScale
+		if visible then
+			container.Visible = true
+			if scale and not instant then
+				if V.Motion.Enabled then
+					scale.Scale = 0.94
+					V.Motion.To(scale, { Scale = 1 }, 0.24, V.Motion.Pop)
+				else
+					scale.Scale = 1
+				end
+			end
+		elseif scale and not instant and V.Motion.Enabled then
+			V.Motion.To(scale, { Scale = 0.94 }, 0.12, V.Motion.Soft, Enum.EasingDirection.In)
+			task.delay(0.12, function()
+				if visibilityToken == token and not window.Visible then
+					container.Visible = false
+				end
+			end)
+		else
+			container.Visible = false
 		end
 	end
 
@@ -3010,9 +3250,23 @@ function V.CreateWindow(first, second)
 		if self.HeaderTitle then
 			self.HeaderTitle.Text = tab.Title
 			self.HeaderSubtitle.Text = tab.Desc or (self.Subtitle ~= "" and self.Subtitle or "")
+			if V.Motion.Enabled then
+				-- The header title rises into place so a tab switch reads as a move,
+				-- not as a repaint.
+				self.HeaderTitle.Position = UDim2.fromOffset(2, 13)
+				V.Motion.To(self.HeaderTitle, { Position = UDim2.fromOffset(2, 9) }, 0.22)
+			else
+				self.HeaderTitle.Position = UDim2.fromOffset(2, 9)
+			end
 		end
 		if tab.Page then
 			tab.Page.CanvasPosition = tab.Page.CanvasPosition
+			if V.Motion.Enabled then
+				tab.Page.Position = UDim2.fromOffset(0, 10)
+				V.Motion.To(tab.Page, { Position = UDim2.fromOffset(0, 0) }, 0.24)
+			else
+				tab.Page.Position = UDim2.fromOffset(0, 0)
+			end
 		end
 		if self.SearchInput and self.SearchInput.Text ~= "" then
 			self.SearchInput.Text = ""
@@ -3128,9 +3382,19 @@ function V.CreateWindow(first, second)
 				pcall(element.Destroy, element)
 			end
 		end
-		pcall(function()
-			container:Destroy()
-		end)
+		-- Close with the same motion as hide, then remove the instances.
+		if V.Motion.Enabled and window.OpenScale then
+			V.Motion.To(window.OpenScale, { Scale = 0.94 }, 0.12, V.Motion.Soft, Enum.EasingDirection.In)
+			task.delay(0.12, function()
+				pcall(function()
+					container:Destroy()
+				end)
+			end)
+		else
+			pcall(function()
+				container:Destroy()
+			end)
+		end
 		for _, tab in ipairs(self.Tabs) do
 			V.ReleaseConnections(tab)
 		end
@@ -3197,17 +3461,19 @@ function V.CreateWindow(first, second)
 	end
 
 	-- auto-build the settings tab when asked
-	-- Small entrance animation so the menu does not pop into place.
-	local entranceScale = V.Util.New("UIScale", { Scale = 0.96 })
-	entranceScale.Parent = container
-	window.EntranceScale = entranceScale
-	V.Util.Tween(entranceScale, { Scale = 1 }, 0.22, Enum.EasingStyle.Back)
+		-- One UIScale drives the entrance and every later show/hide, so the menu
+	-- grows out of its own centre rather than popping into place.
+	local openScale = V.Util.New("UIScale", { Name = "VoodooOpenScale", Scale = 0.94 })
+	openScale.Parent = container
+	window.OpenScale = openScale
+	window.EntranceScale = openScale
+	V.Motion.To(openScale, { Scale = 1 }, 0.26, V.Motion.Pop)
 
 	if options.SettingsTab then
 		window:SettingsTab(options.SettingsTabOptions)
 	end
 
-	applyVisible(true)
+	applyVisible(true, true)
 	V.State.Loaded = true
 
 	-- Re-apply per-tab text colours after a theme switch (they are tweened on
@@ -3848,6 +4114,12 @@ function V.CreateSection(parent, first, second)
 		})
 		V.BindTheme(chevron, "TextColor3", "Dim")
 		chevron.Parent = header
+		V.Connect(chevron.MouseEnter, function()
+			V.Motion.To(chevron, { TextColor3 = V.Theme.Colors.Accent }, 0.16)
+		end)
+		V.Connect(chevron.MouseLeave, function()
+			V.Motion.To(chevron, { TextColor3 = V.Theme.Colors.Dim }, 0.16)
+		end)
 
 		section.HeaderFrame = header
 		section.HeaderLabel = headerLabel
@@ -3899,15 +4171,58 @@ function V.CreateSection(parent, first, second)
 		table.insert(section.Tab.Sections, section)
 	end
 
+	-- Accordion: the card is measured, then its height is tweened while the
+	-- content is clipped, and AutomaticSize is restored afterwards.
 	function section:Collapse(collapsed)
-		self.Collapsed = collapsed and true or false
-		self.Content.Visible = not self.Collapsed
+		collapsed = collapsed and true or false
+		if self.Collapsed == collapsed then
+			return self
+		end
+		self.Collapsed = collapsed
 		if self.Chevron then
-			self.Chevron.Text = self.Collapsed and "▸" or "▾"
+			self.Chevron.Text = collapsed and "▸" or "▾"
 		end
 		if self.HeaderFrame then
 			self.HeaderFrame.Visible = true
 		end
+		local card = self.Card
+		local content = self.Content
+		if not card or not content or not V.Motion.Enabled then
+			if content then
+				content.Visible = not collapsed
+			end
+			return self
+		end
+		if collapsed then
+			local height = math.floor(card.AbsoluteSize.Y)
+			card.ClipsDescendants = true
+			card.AutomaticSize = Enum.AutomaticSize.None
+			card.Size = UDim2.new(1, 0, 0, math.max(0, height))
+			V.Motion.To(card, { Size = UDim2.new(1, 0, 0, 0) }, 0.2)
+			task.delay(0.2, function()
+				if self.Collapsed then
+					content.Visible = false
+					card.Size = UDim2.new(1, 0, 0, 0)
+					card.AutomaticSize = Enum.AutomaticSize.Y
+					card.ClipsDescendants = false
+				end
+			end)
+		else
+			content.Visible = true
+			local height = math.floor(content.AbsoluteSize.Y + 8)
+			card.ClipsDescendants = true
+			card.AutomaticSize = Enum.AutomaticSize.None
+			card.Size = UDim2.new(1, 0, 0, 0)
+			V.Motion.To(card, { Size = UDim2.new(1, 0, 0, math.max(0, height)) }, 0.24)
+			task.delay(0.24, function()
+				if not self.Collapsed then
+					card.AutomaticSize = Enum.AutomaticSize.Y
+					card.Size = UDim2.new(1, 0, 0, 0)
+					card.ClipsDescendants = false
+				end
+			end)
+		end
+		return self
 	end
 
 	function section:SetTitle(title)
@@ -4140,8 +4455,10 @@ function V.CreateTabbox(parent, options)
 		local scale = V.State.Scale or 1
 		local x = (page.TabButton.AbsolutePosition.X - box.Card.AbsolutePosition.X) / scale
 		local width = page.TabButton.AbsoluteSize.X / scale
-		underline.Position = UDim2.new(0, math.floor(x + 4), 0, 0)
-		underline.Size = UDim2.new(0, math.max(0, math.floor(width - 8)), 1, 0)
+		V.Motion.To(underline, {
+			Position = UDim2.new(0, math.floor(x + 4), 0, 0),
+			Size = UDim2.new(0, math.max(0, math.floor(width - 8)), 1, 0),
+		}, 0.18)
 	end
 	box.RefreshUnderline = refreshUnderline
 
@@ -4222,6 +4539,20 @@ end
 
 -- Shared destroy implementation: removes the row and drops registrations.
 function V.AttachDestroy(element)
+	-- Hiding is not destroying: the element keeps its flag, value and callbacks,
+	-- so a toggle can reveal a slider later without rebuilding anything.
+	function element:SetVisible(visible)
+		self.Visible = visible ~= false
+		if self.RowFrame then
+			self.RowFrame.Visible = self.Visible
+		end
+		return self
+	end
+
+	function element:IsVisible()
+		return self.Visible ~= false
+	end
+
 	function element:Destroy()
 		if self.Destroyed then
 			return
@@ -4653,44 +4984,27 @@ V.Elements.Button = function(container, first, second)
 
 	-- Click ripple. A small circle grows from the click position and fades.
 	local function ripple(x, y)
-		local circle = V.Util.New("Frame", {
-			Name = "Ripple",
-			BackgroundColor3 = V.Theme.Colors.Text,
-			BackgroundTransparency = 0.82,
-			BorderSizePixel = 0,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(x, y),
-			Size = UDim2.fromOffset(4, 4),
-			ZIndex = 0,
-		})
-		V.Util.Corner(circle, 999)
-		circle.Parent = button
-		V.Util.Tween(circle, {
-			Size = UDim2.fromOffset(button.AbsoluteSize.X * 1.8, button.AbsoluteSize.X * 1.8),
-			BackgroundTransparency = 1,
-		}, 0.45)
-		task.delay(0.5, function()
-			pcall(function()
-				circle:Destroy()
-			end)
-		end)
+		V.Motion.Ripple(button, x, y, V.Theme.Colors.Text)
 	end
 
 	V.Connect(button.MouseEnter, function()
 		if element.Disabled then
 			return
 		end
-		V.Util.Tween(button, { BackgroundTransparency = 0 }, 0.12)
+		V.Motion.To(button, { BackgroundTransparency = 0 }, 0.16)
+		-- Two pixels of lift, so the row reads as interactive before it is clicked.
+		V.Motion.To(button, { Position = UDim2.fromOffset(10, 3) }, 0.18)
 		if not options.Color then
 			local hoverColor = V.Util.LerpColor(V.Theme.Colors.PanelAlt, V.Theme.Colors.Hover, 0.8)
-			V.Util.Tween(button, { BackgroundColor3 = hoverColor }, 0.12)
+			V.Motion.To(button, { BackgroundColor3 = hoverColor }, 0.16)
 		end
 	end)
 	V.Connect(button.MouseLeave, function()
+		V.Motion.To(button, { Position = UDim2.fromOffset(10, 4) }, 0.18)
 		if options.Color then
-			V.Util.Tween(button, { BackgroundTransparency = 0 }, 0.12)
+			V.Motion.To(button, { BackgroundTransparency = 0 }, 0.16)
 		else
-			V.Util.Tween(button, { BackgroundColor3 = V.Theme.Colors.PanelAlt, BackgroundTransparency = 0 }, 0.12)
+			V.Motion.To(button, { BackgroundColor3 = V.Theme.Colors.PanelAlt, BackgroundTransparency = 0 }, 0.16)
 		end
 	end)
 	V.Connect(button.MouseButton1Down, function()
@@ -4700,11 +5014,12 @@ V.Elements.Button = function(container, first, second)
 		local mouse = V.Services.UserInputService:GetMouseLocation()
 		local relative = mouse - button.AbsolutePosition
 		ripple(relative.X, relative.Y)
-		V.Util.Tween(button, { BackgroundTransparency = 0.12 }, 0.06)
+		V.Motion.To(button, { Position = UDim2.fromOffset(10, 5), BackgroundTransparency = 0.12 }, 0.08, V.Motion.Soft)
 	end)
 	V.Connect(button.MouseButton1Up, function()
+		V.Motion.To(button, { Position = UDim2.fromOffset(10, 3) }, 0.14, V.Motion.Pop)
 		if not options.Color then
-			V.Util.Tween(button, { BackgroundColor3 = V.Theme.Colors.PanelAlt, BackgroundTransparency = 0 }, 0.1)
+			V.Motion.To(button, { BackgroundColor3 = V.Theme.Colors.PanelAlt, BackgroundTransparency = 0 }, 0.14)
 		end
 	end)
 	V.Connect(button.MouseButton1Click, function()
@@ -4788,6 +5103,13 @@ V.Elements.Progress = function(container, first, second)
 	V.Util.Corner(fill, 3)
 	V.BindTheme(fill, "BackgroundColor3", "Accent")
 	fill.Parent = track
+	-- White-to-grey sheen: it multiplies the themed accent, so the fill keeps
+	-- its colour on every palette while gaining a top-lit edge.
+	local fillSheen = V.Util.New("UIGradient", {
+		Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(196, 196, 196)),
+		Rotation = 90,
+	})
+	fillSheen.Parent = fill
 
 	local valueLabel = V.Util.New("TextLabel", {
 		Name = "Value",
@@ -4820,7 +5142,7 @@ V.Elements.Progress = function(container, first, second)
 		self.Value = value
 		local suffix = text or (math.floor(value * 100 + 0.5) .. "%")
 		valueLabel.Text = tostring(suffix)
-		V.Util.Tween(fill, { Size = UDim2.fromScale(value, 1) }, 0.2)
+		V.Motion.To(fill, { Size = UDim2.fromScale(value, 1) }, 0.28)
 		if self.Flag then
 			V.Flags[self.Flag] = value
 		end
@@ -5062,16 +5384,18 @@ V.Elements.Toggle = function(container, first, second, third)
 	element.Changed = V.Util.Signal.new()
 
 	local function applyVisual(value)
-		V.Util.Tween(switch, {
+		V.Motion.To(switch, {
 			BackgroundColor3 = value and V.Theme.Colors.Accent or V.Theme.Colors.InputBg,
-		}, 0.16)
-		V.Util.Tween(knob, {
+		}, 0.18)
+		-- Back easing gives the knob a small overshoot, so the switch feels
+		-- physical instead of sliding on rails.
+		V.Motion.To(knob, {
 			Position = UDim2.new(0, value and 20 or 2, 0, 2),
 			BackgroundColor3 = value and V.AccentText() or V.Theme.Colors.Muted,
-		}, 0.16)
-		V.Util.Tween(glow, {
+		}, 0.24, V.Motion.Pop)
+		V.Motion.To(glow, {
 			BackgroundTransparency = value and 0.82 or 1,
-		}, 0.2)
+		}, 0.24)
 	end
 
 	function element:Set(value, silent)
@@ -5297,6 +5621,13 @@ V.Elements.Slider = function(container, first, second, third, fourth, fifth)
 	V.Util.Corner(fill, 3)
 	V.BindTheme(fill, "BackgroundColor3", "Accent")
 	fill.Parent = track
+	-- White-to-grey sheen: it multiplies the themed accent, so the fill keeps
+	-- its colour on every palette while gaining a top-lit edge.
+	local fillSheen = V.Util.New("UIGradient", {
+		Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(196, 196, 196)),
+		Rotation = 90,
+	})
+	fillSheen.Parent = fill
 
 	local knob = V.Util.New("Frame", {
 		Name = "Knob",
@@ -5351,10 +5682,20 @@ V.Elements.Slider = function(container, first, second, third, fourth, fifth)
 		return (value - element.Min) / (element.Max - element.Min)
 	end
 
-	local function render(value)
+	local dragging = false
+
+	local function render(value, animate)
 		local alpha = V.Util.Clamp(alphaOf(value), 0, 1)
-		fill.Size = UDim2.fromScale(alpha, 1)
-		knob.Position = UDim2.fromScale(alpha, 0.5)
+		local fillTarget = UDim2.fromScale(alpha, 1)
+		local knobTarget = UDim2.fromScale(alpha, 0.5)
+		if animate and V.Motion.Enabled and not dragging then
+			-- Programmatic sets glide into place; dragging stays 1:1 with the mouse.
+			V.Motion.To(fill, { Size = fillTarget }, 0.18)
+			V.Motion.To(knob, { Position = knobTarget }, 0.18)
+		else
+			fill.Size = fillTarget
+			knob.Position = knobTarget
+		end
 		if not valueBox:IsFocused() then
 			element.Rendering = true
 			valueBox.Text = format(value)
@@ -5375,7 +5716,7 @@ V.Elements.Slider = function(container, first, second, third, fourth, fifth)
 		if self.Flag then
 			V.Flags[self.Flag] = value
 		end
-		render(value)
+		render(value, not dragging)
 		if changed then
 			self.Changed:Fire(value)
 		end
@@ -5413,8 +5754,6 @@ V.Elements.Slider = function(container, first, second, third, fourth, fifth)
 	end
 
 	-- dragging ─────────────────────────────────────────────────────────────
-	local dragging = false
-
 	local function valueFromMouse()
 		local mouse = V.Services.UserInputService:GetMouseLocation()
 		local position = track.AbsolutePosition
@@ -5431,6 +5770,7 @@ V.Elements.Slider = function(container, first, second, third, fourth, fifth)
 		if input.UserInputType == Enum.UserInputType.MouseButton1
 			or input.UserInputType == Enum.UserInputType.Touch then
 			dragging = true
+			V.Motion.To(knob, { Size = UDim2.fromOffset(14, 14) }, 0.14, V.Motion.Pop)
 			element:Set(valueFromMouse(), false)
 		end
 	end)
@@ -5448,17 +5788,18 @@ V.Elements.Slider = function(container, first, second, third, fourth, fifth)
 			or input.UserInputType == Enum.UserInputType.Touch then
 			if dragging then
 				dragging = false
+				V.Motion.To(knob, { Size = UDim2.fromOffset(11, 11) }, 0.16)
 				element:Set(element.Value, false)
 			end
 		end
 	end)
 
 	V.Connect(track.MouseEnter, function()
-		V.Util.Tween(knob, { Size = UDim2.fromOffset(13, 13) }, 0.1)
+		V.Motion.To(knob, { Size = UDim2.fromOffset(13, 13) }, 0.18, V.Motion.Pop)
 	end)
 	V.Connect(track.MouseLeave, function()
 		if not dragging then
-			V.Util.Tween(knob, { Size = UDim2.fromOffset(11, 11) }, 0.1)
+			V.Motion.To(knob, { Size = UDim2.fromOffset(11, 11) }, 0.16)
 		end
 	end)
 
@@ -5566,26 +5907,40 @@ function V.CreatePopup(window, anchor, size, options)
 		Window = window,
 		Anchor = anchor,
 	}
-	function entry:Close()
+	function entry:Close(instant)
 		if self.Closed then
 			return
 		end
 		self.Closed = true
 		V.ReleaseConnections(self)
-		pcall(function()
-			popup:Destroy()
-		end)
-		pcall(function()
-			catcher:Destroy()
-		end)
 		for index = #V.Popups, 1, -1 do
 			if V.Popups[index] == self then
 				table.remove(V.Popups, index)
 			end
 		end
-		if options.OnClose then
-			pcall(options.OnClose)
+		local function dispose()
+			pcall(function()
+				popup:Destroy()
+			end)
+			pcall(function()
+				catcher:Destroy()
+			end)
+			if options.OnClose then
+				pcall(options.OnClose)
+			end
 		end
+		if instant or options.NoAnimation or not V.Motion.Enabled then
+			dispose()
+			return
+		end
+		-- Shrink back toward the anchor instead of vanishing.
+		catcher.Visible = false
+		local motionScale = popup:FindFirstChild("VoodooMotionScale")
+		if motionScale then
+			V.Motion.To(motionScale, { Scale = 0.95 }, 0.1, V.Motion.Soft, Enum.EasingDirection.In)
+		end
+		V.Motion.To(popup, { BackgroundTransparency = 0.4 }, 0.1, V.Motion.Soft, Enum.EasingDirection.In)
+		task.delay(0.1, dispose)
 	end
 
 	table.insert(V.Popups, entry)
@@ -5599,12 +5954,13 @@ function V.CreatePopup(window, anchor, size, options)
 	})
 	if not options.NoAnimation then
 		local target = popup.Position
-		popup.Position = UDim2.new(target.X.Scale, target.X.Offset, target.Y.Scale, target.Y.Offset - 5)
-		popup.BackgroundTransparency = 0.25
-		V.Util.Tween(popup, {
+		popup.Position = UDim2.new(target.X.Scale, target.X.Offset, target.Y.Scale, target.Y.Offset - 6)
+		popup.BackgroundTransparency = 0.2
+		V.Motion.Pop(popup, 0.96, 0.2)
+		V.Motion.To(popup, {
 			Position = target,
 			BackgroundTransparency = 0,
-		}, 0.13)
+		}, 0.18)
 	end
 
 	V.EndConnectionCapture(_capture, entry)
@@ -5833,8 +6189,13 @@ V.Elements.Dropdown = function(container, first, second, third, fourth)
 		updateText()
 		for _, optionButton in ipairs(element._optionButtons or {}) do
 			local isSelected = selectedMap[optionButton.Index]
-			optionButton.Check.Visible = isSelected == true
-			optionButton.Background.BackgroundTransparency = isSelected and 0.72 or 1
+			if isSelected then
+				optionButton.Check.Visible = true
+				V.Motion.Pop(optionButton.Check, 0.5, 0.18)
+			else
+				optionButton.Check.Visible = false
+			end
+			V.Motion.To(optionButton.Background, { BackgroundTransparency = isSelected and 0.72 or 1 }, 0.14)
 		end
 
 		if changed then
@@ -5861,7 +6222,7 @@ V.Elements.Dropdown = function(container, first, second, third, fourth)
 		end
 		element.DropdownOpen = true
 		buildPopup()
-		V.Util.Tween(chevron, { Rotation = 180 }, 0.14)
+		V.Motion.To(chevron, { Rotation = 180 }, 0.2, V.Motion.Pop)
 		return element
 	end
 
@@ -5871,7 +6232,7 @@ V.Elements.Dropdown = function(container, first, second, third, fourth)
 			element._entry:Close()
 			element._entry = nil
 		end
-		V.Util.Tween(chevron, { Rotation = 0 }, 0.14)
+		V.Motion.To(chevron, { Rotation = 0 }, 0.2, V.Motion.Pop)
 		return element
 	end
 
@@ -5997,7 +6358,7 @@ V.Elements.Dropdown = function(container, first, second, third, fourth)
 		local popup, entry = V.CreatePopup(container.Window, button, Vector2.new(width, height), {
 			OnClose = function()
 				element.DropdownOpen = false
-				V.Util.Tween(chevron, { Rotation = 0 }, 0.14)
+				V.Motion.To(chevron, { Rotation = 0 }, 0.2, V.Motion.Pop)
 			end,
 		})
 		if not popup then
@@ -8020,7 +8381,7 @@ V.Elements.PlayerList = function(container, first, second)
 				if health and maxHealth and maxHealth > 0 then
 					alpha = V.Util.Clamp(health / maxHealth, 0, 1)
 				end
-				fill.Size = UDim2.fromScale(alpha, 1)
+				V.Motion.To(fill, { Size = UDim2.fromScale(alpha, 1) }, 0.35)
 				if alpha > 0.5 then
 					fill.BackgroundColor3 = V.Theme.Colors.Success
 				elseif alpha > 0.25 then
@@ -8393,12 +8754,13 @@ function V.Notify(first, second, third)
 				return frame.GroupTransparency
 			end)
 			if supportsGroup then
-				V.Util.Tween(frame, { GroupTransparency = 1 }, 0.18)
+				V.Motion.To(frame, { GroupTransparency = 1 }, 0.16, V.Motion.Soft, Enum.EasingDirection.In)
 			end
-			V.Util.Tween(frame, {
-				Position = UDim2.new(0, 30, 0, frame.Position.Y.Offset),
-				BackgroundTransparency = 1,
-			}, 0.18)
+			local motionScale = frame:FindFirstChild("VoodooMotionScale")
+			if motionScale then
+				V.Motion.To(motionScale, { Scale = 0.94 }, 0.16, V.Motion.Soft, Enum.EasingDirection.In)
+			end
+			V.Motion.To(frame, { BackgroundTransparency = 0.4 }, 0.16)
 			task.delay(0.2, function()
 				pcall(function()
 					frame:Destroy()
@@ -8421,7 +8783,9 @@ function V.Notify(first, second, third)
 		end
 
 		if descriptor.Duration > 0 then
-			local tween = V.Util.Tween(progressFill, { Size = UDim2.fromScale(0, 1) }, descriptor.Duration)
+			-- Linear, so the bar is an honest timer instead of easing out.
+			local tween = V.Util.Tween(progressFill, { Size = UDim2.fromScale(0, 1) }, descriptor.Duration,
+				Enum.EasingStyle.Linear)
 			notification.ProgressTween = tween
 			if tween then
 				V.Connect(tween.Completed, function()
@@ -8449,15 +8813,15 @@ function V.Notify(first, second, third)
 			progressTrack.Visible = false
 		end
 
-		-- entrance
-		frame.Position = UDim2.new(0, 24, 0, 0)
+		-- entrance. The notification layer uses a UIListLayout, which owns
+		-- Position, so the motion comes from a scale + group fade instead.
+		V.Motion.Pop(frame, 0.96, 0.22)
 		local groupOk = pcall(function()
 			frame.GroupTransparency = 1
 		end)
 		if groupOk then
-			V.Util.Tween(frame, { GroupTransparency = 0 }, 0.2)
+			V.Motion.To(frame, { GroupTransparency = 0 }, 0.2)
 		end
-		V.Util.Tween(frame, { Position = UDim2.new(0, 0, 0, 0) }, 0.24, Enum.EasingStyle.Quart)
 
 		table.insert(V.ActiveNotifications, notification)
 		created = notification
@@ -8543,14 +8907,35 @@ function V.ShowTooltip(text, owner)
 	tooltipLabel.Text = tostring(text)
 	frame.Size = UDim2.fromOffset(math.floor(width), math.floor(height))
 	frame.Visible = true
+	-- A short rise + fade reads as a tooltip rather than a popup.
+	V.Motion.Pop(frame, 0.92, 0.16)
+	V.Motion.To(frame, { BackgroundTransparency = 0 }, 0.14)
+	V.Motion.To(tooltipLabel, { TextTransparency = 0 }, 0.14)
+	tooltipToken = {}
 	tooltipOwner = owner
 end
 
 function V.HideTooltip()
-	if tooltipFrame then
-		tooltipFrame.Visible = false
-	end
 	tooltipOwner = nil
+	local frame = tooltipFrame
+	if not frame then
+		return
+	end
+	if not V.Motion.Enabled then
+		frame.Visible = false
+		return
+	end
+	tooltipToken = {}
+	local token = tooltipToken
+	V.Motion.To(frame, { BackgroundTransparency = 0.35 }, 0.1, V.Motion.Soft, Enum.EasingDirection.In)
+	V.Motion.To(tooltipLabel, { TextTransparency = 0.5 }, 0.1)
+	task.delay(0.1, function()
+		if tooltipToken == token then
+			frame.Visible = false
+			frame.BackgroundTransparency = 0
+			tooltipLabel.TextTransparency = 0
+		end
+	end)
 end
 
 -- Keeps the tooltip glued to the cursor without spawning a connection per
@@ -8634,7 +9019,7 @@ function V.CreateDialog(first, second)
 	local overlay = V.Util.New("TextButton", {
 		Name = "DialogOverlay",
 		BackgroundColor3 = V.Theme.Colors.Overlay,
-		BackgroundTransparency = 0.45,
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		Size = UDim2.fromScale(1, 1),
 		Text = "",
@@ -8661,9 +9046,10 @@ function V.CreateDialog(first, second)
 	V.Util.Pad(card, 18)
 	card.Parent = overlay
 
-	local scale = V.Util.New("UIScale", { Scale = 0.94 })
+	local scale = V.Util.New("UIScale", { Scale = 0.9 })
 	scale.Parent = card
-	V.Util.Tween(scale, { Scale = 1 }, 0.16, Enum.EasingStyle.Back)
+	V.Motion.To(scale, { Scale = 1 }, 0.22, V.Motion.Pop)
+	V.Motion.To(overlay, { BackgroundTransparency = 0.45 }, 0.22)
 
 	local title = V.Util.New("TextLabel", {
 		Name = "Title",
@@ -8718,9 +9104,10 @@ function V.CreateDialog(first, second)
 			return
 		end
 		dialog.Closed = true
-		V.Util.Tween(overlay, { BackgroundTransparency = 1 }, 0.15)
-		V.Util.Tween(card, { BackgroundTransparency = 1 }, 0.15)
-		task.delay(0.16, function()
+		V.Motion.To(overlay, { BackgroundTransparency = 1 }, 0.16)
+		V.Motion.To(card, { BackgroundTransparency = 1 }, 0.16)
+		V.Motion.To(scale, { Scale = 0.94 }, 0.16, V.Motion.Soft, Enum.EasingDirection.In)
+		task.delay(0.18, function()
 			pcall(function()
 				overlay:Destroy()
 			end)
@@ -8935,6 +9322,8 @@ function V.CollectConfig()
 			Theme = V.Theme.Name,
 			Accent = Util.ToHex(V.Theme.Colors.Accent),
 			Scale = V.State.Scale,
+			Animations = V.State.Animations,
+			AnimationSpeed = V.State.AnimationSpeed,
 			Watermark = V.State.WatermarkVisible,
 			Blur = V.State.BlurEnabled,
 			KeybindList = V.State.KeybindListVisible,
@@ -8949,6 +9338,10 @@ function V.CollectConfig()
 			data.__meta.WindowSize = {
 				Width = math.floor(container.Size.X.Offset),
 				Height = math.floor(container.Size.Y.Offset),
+			}
+			data.__meta.WindowPosition = {
+				X = math.floor(container.Position.X.Offset),
+				Y = math.floor(container.Position.Y.Offset),
 			}
 		end
 	end
@@ -8996,6 +9389,12 @@ function V.ApplyConfig(data, silent)
 	if meta.Scale then
 		V.SetScale(meta.Scale)
 	end
+	if meta.Animations ~= nil then
+		V.SetAnimations(meta.Animations == true)
+	end
+	if meta.AnimationSpeed then
+		V.SetAnimationSpeed(meta.AnimationSpeed)
+	end
 	if meta.Blur ~= nil then
 		V.SetBlur(meta.Blur == true)
 	end
@@ -9013,6 +9412,18 @@ function V.ApplyConfig(data, silent)
 			width = Util.Clamp(width, options.MinSize.X, options.MaxSize.X)
 			height = Util.Clamp(height, options.MinSize.Y, options.MaxSize.Y)
 			V.Windows[1].Container.Size = UDim2.fromOffset(width, height)
+			if V.Windows[1].ClampToViewport then
+				pcall(V.Windows[1].ClampToViewport, V.Windows[1])
+			end
+		end
+	end
+
+	if meta.WindowPosition and V.Windows[1] and V.Windows[1].Container then
+		local x = tonumber(meta.WindowPosition.X)
+		local y = tonumber(meta.WindowPosition.Y)
+		if x and y then
+			-- ClampToViewport keeps a config written on a bigger screen usable.
+			V.Windows[1].Container.Position = UDim2.new(0.5, math.floor(x), 0.5, math.floor(y))
 			if V.Windows[1].ClampToViewport then
 				pcall(V.Windows[1].ClampToViewport, V.Windows[1])
 			end
@@ -9278,6 +9689,32 @@ function V.BuildSettingsTab(window, options)
 		end,
 	})
 
+	interface:Toggle({
+		Title = "Animations",
+		Desc = "Fade, slide and spring instead of snapping",
+		Default = V.State.Animations,
+		NoFlag = true,
+		Callback = function(state)
+			V.SetAnimations(state)
+		end,
+	})
+
+	interface:Slider({
+		Title = "Animation Speed",
+		Desc = "Higher is faster; 100% is the default",
+		Min = 0.25,
+		Max = 2,
+		Default = V.State.AnimationSpeed,
+		Step = 0.05,
+		NoFlag = true,
+		Format = function(value)
+			return string.format("%d%%", math.floor(value * 100 + 0.5))
+		end,
+		Callback = function(value)
+			V.SetAnimationSpeed(value)
+		end,
+	})
+
 	interface:Slider({
 		Title = "Window Transparency",
 		Min = 0,
@@ -9525,6 +9962,7 @@ Library.Registry = V.Registry
 Library.Keybinds = V.Keybinds
 Library.Windows = V.Windows
 Library.Icons = V.Icons
+Library.Motion = V.Motion
 Library.State = V.State
 Library.ConfigFolder = V.ConfigFolder
 
@@ -9621,6 +10059,26 @@ end
 
 function Library:GetScale()
 	return V.State.Scale
+end
+
+function Library:SetAnimations(enabled)
+	return V.SetAnimations(enabled)
+end
+
+function Library:GetAnimations()
+	return V.State.Animations
+end
+
+function Library:ToggleAnimations()
+	return V.SetAnimations(not V.State.Animations)
+end
+
+function Library:SetAnimationSpeed(speed)
+	return V.SetAnimationSpeed(speed)
+end
+
+function Library:GetAnimationSpeed()
+	return V.State.AnimationSpeed
 end
 
 function Library:SetBlur(enabled)

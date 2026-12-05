@@ -397,6 +397,27 @@ Interface:Slider({
 	end,
 })
 Interface:Toggle({
+	Title = "Animations",
+	Desc = "Windows, tabs, popups and toasts move instead of snapping",
+	Default = Library:GetAnimations(),
+	Callback = function(state)
+		Library:SetAnimations(state)
+	end,
+})
+Interface:Slider({
+	Title = "Animation speed",
+	Min = 0.25,
+	Max = 2,
+	Default = Library:GetAnimationSpeed(),
+	Step = 0.05,
+	Format = function(value)
+		return string.format("%d%%", math.floor(value * 100 + 0.5))
+	end,
+	Callback = function(value)
+		Library:SetAnimationSpeed(value)
+	end,
+})
+Interface:Toggle({
 	Title = "Watermark",
 	Default = false,
 	Callback = function(state)
