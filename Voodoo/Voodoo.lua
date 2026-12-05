@@ -4195,6 +4195,20 @@ function V.CreateSection(parent, first, second)
 		local card = self.Card
 		local content = self.Content
 		if not card or not content or not V.Motion.Enabled then
+			-- Motion turned off mid-fold: cancel the tween and its restore step,
+			-- then put the card straight into its resting state.
+			if self.HeightTween then
+				pcall(function()
+					self.HeightTween:Cancel()
+				end)
+				self.HeightTween = nil
+			end
+			self.HeightToken = (self.HeightToken or 0) + 1
+			if card then
+				card.AutomaticSize = Enum.AutomaticSize.Y
+				card.Size = UDim2.new(1, 0, 0, 0)
+				card.ClipsDescendants = false
+			end
 			if content then
 				content.Visible = not collapsed
 			end
