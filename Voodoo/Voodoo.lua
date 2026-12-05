@@ -9916,9 +9916,7 @@ if getgenv then
 end
 if _G then
 	pcall(function()
-		if _G.Voodoo == nil then
-			_G.Voodoo = Library
-		end
+		_G.Voodoo = Library
 	end)
 end
 

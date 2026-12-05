@@ -74,12 +74,6 @@ game:GetService("UserInputService").JumpRequest:Connect(function()
 	end
 end)
 
-if LocalPlayer then
-	LocalPlayer.CharacterAdded:Connect(function()
-		task.wait(0.5)
-	end)
-end
-
 -- ── main tab ───────────────────────────────────────────────────────────────
 local Main = Window:Tab({ Title = "Main", Icon = "star" })
 
@@ -356,9 +350,12 @@ Teleport:Button({
 		-- Synapse exposes the same function as syn.queue_on_teleport.
 		local queue = queue_on_teleport or (syn and syn.queue_on_teleport)
 		if not queue then
-			notify("Rejoin", "This executor cannot queue scripts after a teleport.", "Warning")
-		elseif not pcall(queue, 'loadstring(game:HttpGet("' .. SELF_URL .. '"))()') then
-			notify("Rejoin", "Could not queue the menu; re-execute it after teleporting.", "Warning")
+			notify("Rejoin", "This executor cannot queue scripts, so the menu would not come back.", "Warning")
+			return
+		end
+		if not pcall(queue, 'loadstring(game:HttpGet("' .. SELF_URL .. '"))()') then
+			notify("Rejoin", "Could not queue the menu, so nothing was teleported.", "Warning")
+			return
 		end
 		pcall(function()
 			game:GetService("TeleportService"):Teleport(game.PlaceId, LocalPlayer)
