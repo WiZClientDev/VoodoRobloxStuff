@@ -1,16 +1,14 @@
 # VoodoRobloxStuff
 
-Roblox scripts, plus the Voodoo interface library they load.
+Loose Roblox scripts at the root, and the Voodoo interface library in its own
+folder so the two never mix.
 
 ## Layout
 
 | Path | Contents |
 | --- | --- |
 | `Voodoo/` | the library: `Voodoo.lua`, `example.lua` (demo menu) and `README.md` (full docs) |
-| `scripts/` | loose scripts, one file per script |
-
-The library lives in its own folder so scripts can sit next to it without
-mixing with library code.
+| everything else | one file per script, dropped straight into the repo root |
 
 ## Load the library
 
