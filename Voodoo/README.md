@@ -25,9 +25,8 @@ local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZCl
 ```
 
 The hosted copy lives in the `Voodoo/` folder of
-[VoodoRobloxStuff](https://github.com/WiZClientDev/VoodoRobloxStuff), next to
-the repo's loose scripts. `example.lua` loads that URL directly, so the demo
-needs no other hosting.
+[VoodoRobloxStuff](https://github.com/WiZClientDev/VoodoRobloxStuff).
+`example.lua` loads that URL directly, so the demo needs no other hosting.
 
 `Voodoo/` in the repository is a snapshot of the copy you edit. The maintainer's
 working copy (the folder holding `scripts/` and `publish.sh`) publishes with
