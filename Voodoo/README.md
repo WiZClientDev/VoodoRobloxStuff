@@ -29,11 +29,13 @@ The hosted copy lives in the `Voodoo/` folder of
 the repo's loose scripts. `example.lua` loads that URL directly, so the demo
 needs no other hosting.
 
-`Voodoo/` in the repository is a snapshot of the copy you edit. From the working
-copy, `./publish.sh /path/to/VoodoRobloxStuff` copies the three files into
-`Voodoo/`, refuses when a copy does not hash-match the workspace, and only then
-pushes the commit. raw.githubusercontent.com caches for about five minutes, so a
-new push can briefly serve the previous version.
+`Voodoo/` in the repository is a snapshot of the copy you edit. The maintainer's
+working copy (the folder holding `scripts/` and `publish.sh`) publishes with
+`./publish.sh /path/to/VoodoRobloxStuff`: it copies the three files into
+`Voodoo/`, refuses when a copy does not hash-match the workspace or when the
+clone is not on the branch being published, and only then pushes. The script is
+tooling, not part of the library. raw.githubusercontent.com caches for about five
+minutes, so a new push can briefly serve the previous version.
 
 The library is also exposed as `getgenv().Voodoo` (and `_G.Voodoo`) after it
 loads, so a second script can reuse the same instance; `example.lua` reuses an
