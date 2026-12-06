@@ -33,8 +33,12 @@ working copy (the folder holding `scripts/` and `publish.sh`) publishes with
 `./publish.sh /path/to/VoodoRobloxStuff`: it copies the three files into
 `Voodoo/`, refuses when a copy does not hash-match the workspace or when the
 clone is not on the branch being published, and only then pushes. The script is
-tooling, not part of the library. raw.githubusercontent.com caches for about five
-minutes, so a new push can briefly serve the previous version.
+tooling, not part of the library. It lists the commits a push will carry, and
+with `VOODOO_STRICT=1` it refuses when one of them does not touch `Voodoo/`. It
+exits 0 only when `origin/main` matches the local HEAD; a push that landed but
+could not be read back is reported and exits non-zero. raw.githubusercontent.com
+caches for about five minutes, so a new push can briefly serve the previous
+version.
 
 The library is also exposed as `getgenv().Voodoo` (and `_G.Voodoo`) after it
 loads, so a second script can reuse the same instance; `example.lua` reuses an
