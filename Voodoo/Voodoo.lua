@@ -1455,10 +1455,6 @@ V.ThemeOrder = {
 	"Light",
 }
 
-if V.Themes.Sand then
-	table.insert(V.ThemeOrder, "Sand")
-end
-
 V.AccentPresets = {
 	Color3.fromHex("#8B5CF6"),
 	Color3.fromHex("#6366F1"),
@@ -9739,7 +9735,7 @@ function V.BuildSettingsTab(window, options)
 		Title = "Animation Speed",
 		Desc = "Higher is faster; 100% is the default",
 		Min = 0.25,
-		Max = 2,
+		Max = 3,
 		Default = V.Motion.Speed,
 		Step = 0.05,
 		NoFlag = true,

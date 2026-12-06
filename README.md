@@ -1,14 +1,16 @@
 # VoodoRobloxStuff
 
-Loose Roblox scripts at the root, and the Voodoo interface library in its own
-folder so the two never mix.
+The Voodoo interface library for Roblox lives in its own folder, with a demo
+menu that builds every element it ships with.
 
 ## Layout
 
 | Path | Contents |
 | --- | --- |
 | `Voodoo/` | the library: `Voodoo.lua`, `example.lua` (demo menu) and `README.md` (full docs) |
-| root `*.lua` | loose scripts, one file per script |
+
+Anything added at the repo root later is a loose script, one file per script, so
+the library and the one-offs never mix.
 
 ## Load the library
 
@@ -23,3 +25,6 @@ The demo pulls the library from the URL above and builds every element once:
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Voodoo/example.lua"))()
 ```
+
+The full API, theming, config and motion documentation is in
+[`Voodoo/README.md`](Voodoo/README.md).

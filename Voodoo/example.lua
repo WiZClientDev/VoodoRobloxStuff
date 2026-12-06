@@ -17,11 +17,33 @@ local SELF_URL = BASE .. "/example.lua" -- this menu, for the Rejoin button
 -- Executors provide getgenv(); plain Studio does not, so fall back to _G.
 local env = (getgenv and getgenv()) or _G
 
--- If the library is already loaded, reuse that instance instead of downloading
--- a second copy; otherwise fetch it from URL above.
+-- Reuse an instance already in memory only when it is the 1.1.0 build this
+-- menu is written against: an older copy has no SetAnimations and would fail
+-- halfway through the menu. Anything else is downloaded from URL above.
 local Library = env.Voodoo
+if Library and not (Library.Version and Library.SetAnimations and Library.GetAnimationSpeed) then
+	Library = nil
+end
+
 if not Library then
-	Library = loadstring(game:HttpGet(URL))()
+	local ok, result = pcall(function()
+		local source = game:HttpGet(URL)
+		local chunk = loadstring(source)
+		if not chunk then
+			error("the downloaded file did not compile", 0)
+		end
+		return chunk()
+	end)
+	if ok and type(result) == "table" then
+		Library = result
+	else
+		-- Name the URL and the reason, then stop: without the library nothing
+		-- below can run, and a raw traceback is useless to whoever pasted this.
+		warn("[Voodoo] could not load the library from " .. URL)
+		warn("[Voodoo] reason: " .. tostring(result))
+		warn("[Voodoo] open the URL in a browser to check it, then run this again.")
+		return
+	end
 end
 
 local Players = game:GetService("Players")
@@ -396,27 +418,10 @@ Interface:Slider({
 		Library:SetScale(value)
 	end,
 })
-Interface:Toggle({
-	Title = "Animations",
-	Desc = "Windows, tabs, popups and toasts move instead of snapping",
-	Default = Library:GetAnimations(),
-	Callback = function(state)
-		Library:SetAnimations(state)
-	end,
-})
-Interface:Slider({
-	Title = "Animation speed",
-	Min = 0.25,
-	Max = 2,
-	Default = Library:GetAnimationSpeed(),
-	Step = 0.05,
-	Format = function(value)
-		return string.format("%d%%", math.floor(value * 100 + 0.5))
-	end,
-	Callback = function(value)
-		Library:SetAnimationSpeed(value)
-	end,
-})
+-- Animations live in the library's own Settings tab (SettingsTab = true
+-- above), so the demo does not build a second set of the same controls.
+
+
 Interface:Toggle({
 	Title = "Watermark",
 	Default = false,
