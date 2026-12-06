@@ -68,12 +68,21 @@ if not Library then
 		end
 		return chunk()
 	end)
-	if ok and type(result) == "table" then
-		Library = result
-	else
-		reportLoadFailure(result)
+	-- Check the download exactly like the cache: a stale CDN copy or a fork
+	-- serving another build has to fail here, not halfway down the menu.
+	local reason
+	if not ok then
+		reason = result
+	elseif type(result) ~= "table" then
+		reason = "the download did not return a library table"
+	elseif result.Version ~= REQUIRED then
+		reason = "the download is version " .. tostring(result.Version) .. ", not " .. REQUIRED
+	end
+	if reason then
+		reportLoadFailure(reason)
 		return
 	end
+	Library = result
 end
 
 local Players = game:GetService("Players")
@@ -418,78 +427,17 @@ Teleport:Button({
 -- ── misc tab ───────────────────────────────────────────────────────────────
 local Misc = Window:Tab({ Title = "Misc", Icon = "misc" })
 
-local Interface = Misc:Section({ Title = "Interface" })
-Interface:Dropdown({
-	Title = "Theme",
-	Values = Library.ThemeOrder,
-	Default = Library:GetThemeName(),
-	Callback = function(name)
-		Library:SetTheme(name)
-	end,
-})
-Interface:ColorPicker({
-	Title = "Accent",
-	Default = Library:GetAccent(),
-	Alpha = false,
-	Callback = function(color)
-		Library:SetAccent(color)
-	end,
-})
-Interface:Slider({
-	Title = "UI scale",
-	Min = 0.7,
-	Max = 1.5,
-	Default = 1,
-	Step = 0.05,
-	Format = function(value)
-		return string.format("%d%%", math.floor(value * 100 + 0.5))
-	end,
-	Callback = function(value)
-		Library:SetScale(value)
-	end,
-})
--- These mirror the library's own Settings tab on purpose: both drive the same
--- state, and the quick-access copy keeps every control type in one demo tab.
-Interface:Toggle({
-	Title = "Animations",
-	Desc = "Windows, tabs, popups and toasts move instead of snapping",
-	Default = Library:GetAnimations(),
-	Callback = function(state)
-		Library:SetAnimations(state)
-	end,
-})
-Interface:Slider({
-	Title = "Animation speed",
-	Min = 0.25,
-	Max = 3,
-	Default = Library:GetAnimationSpeed(),
-	Step = 0.05,
-	Format = function(value)
-		return string.format("%d%%", math.floor(value * 100 + 0.5))
-	end,
-	Callback = function(value)
-		Library:SetAnimationSpeed(value)
-	end,
-})
-Interface:Toggle({
-	Title = "Watermark",
-	Default = false,
-	Callback = function(state)
-		Library:SetWatermark(state)
-	end,
-})
-Interface:Toggle({
+-- Theme, accent, scale, animations, blur and watermark are built once by the
+-- library's own Settings tab (SettingsTab = true above). The demo deliberately
+-- does not build a second copy: two controls for one setting drift apart, since
+-- neither side re-reads the other's state. The keybind list has no settings
+-- equivalent, so it stays here.
+local Overlays = Misc:Section({ Title = "Overlays" })
+Overlays:Toggle({
 	Title = "Keybind list",
 	Default = false,
 	Callback = function(state)
 		Library:SetKeybindList(state)
-	end,
-})
-Interface:Toggle({
-	Title = "Background blur",
-	Default = false,
-	Callback = function(state)
-		Library:SetBlur(state)
 	end,
 })
 
