@@ -17,12 +17,46 @@ local SELF_URL = BASE .. "/example.lua" -- this menu, for the Rejoin button
 -- Executors provide getgenv(); plain Studio does not, so fall back to _G.
 local env = (getgenv and getgenv()) or _G
 
--- Reuse an instance already in memory only when it is the 1.1.0 build this
--- menu is written against: an older copy has no SetAnimations and would fail
--- halfway through the menu. Anything else is downloaded from URL above.
+-- The library build this menu is written against. A cached copy only counts if
+-- it is exactly this version: an older one lacks the current API and would fail
+-- halfway through the build, so it is replaced by the download instead.
+local REQUIRED = "1.1.1"
+
 local Library = env.Voodoo
-if Library and not (Library.Version and Library.SetAnimations and Library.GetAnimationSpeed) then
+if Library and Library.Version ~= REQUIRED then
 	Library = nil
+end
+
+-- The library is what normally draws toasts, so a failed download has to report
+-- itself with plain instances: name the URL and reason in the console, and show
+-- a short in-game notice so an executor user is not left with nothing.
+local function reportLoadFailure(reason)
+	warn("[Voodoo] could not load the library from " .. URL)
+	warn("[Voodoo] reason: " .. tostring(reason))
+	pcall(function()
+		local gui = Instance.new("ScreenGui")
+		gui.Name = "VoodooLoadError"
+		gui.IgnoreGuiInset = true
+		gui.ResetOnSpawn = false
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromOffset(460, 110)
+		label.Position = UDim2.new(0.5, -230, 0, 24)
+		label.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
+		label.BackgroundTransparency = 0.05
+		label.BorderSizePixel = 0
+		label.TextColor3 = Color3.fromRGB(235, 235, 245)
+		label.Font = Enum.Font.Gotham
+		label.TextSize = 14
+		label.TextWrapped = true
+		label.Text = "Voodoo could not load.\n" .. tostring(reason) .. "\nOpen the raw URL in a browser, then run this again."
+		label.Parent = gui
+		gui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
+		task.delay(12, function()
+			pcall(function()
+				gui:Destroy()
+			end)
+		end)
+	end)
 end
 
 if not Library then
@@ -37,11 +71,7 @@ if not Library then
 	if ok and type(result) == "table" then
 		Library = result
 	else
-		-- Name the URL and the reason, then stop: without the library nothing
-		-- below can run, and a raw traceback is useless to whoever pasted this.
-		warn("[Voodoo] could not load the library from " .. URL)
-		warn("[Voodoo] reason: " .. tostring(result))
-		warn("[Voodoo] open the URL in a browser to check it, then run this again.")
+		reportLoadFailure(result)
 		return
 	end
 end
@@ -418,10 +448,29 @@ Interface:Slider({
 		Library:SetScale(value)
 	end,
 })
--- Animations live in the library's own Settings tab (SettingsTab = true
--- above), so the demo does not build a second set of the same controls.
-
-
+-- These mirror the library's own Settings tab on purpose: both drive the same
+-- state, and the quick-access copy keeps every control type in one demo tab.
+Interface:Toggle({
+	Title = "Animations",
+	Desc = "Windows, tabs, popups and toasts move instead of snapping",
+	Default = Library:GetAnimations(),
+	Callback = function(state)
+		Library:SetAnimations(state)
+	end,
+})
+Interface:Slider({
+	Title = "Animation speed",
+	Min = 0.25,
+	Max = 3,
+	Default = Library:GetAnimationSpeed(),
+	Step = 0.05,
+	Format = function(value)
+		return string.format("%d%%", math.floor(value * 100 + 0.5))
+	end,
+	Callback = function(value)
+		Library:SetAnimationSpeed(value)
+	end,
+})
 Interface:Toggle({
 	Title = "Watermark",
 	Default = false,

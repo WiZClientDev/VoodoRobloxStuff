@@ -3,7 +3,7 @@
 		V O O D O O   —   a complete, self-contained Roblox UI library
 	═══════════════════════════════════════════════════════════════════════════
 
-	Version : 1.1.0
+	Version : 1.1.1
 	Style   : Voodoo — dark glass, accent tab indicator, dense rows, floating
 	          dropdowns, HSV colour picker, configs, keybind manager.
 	Motion  : one shared clock for window, tab, popup, dialog, notification,
@@ -17,7 +17,7 @@
 
 		local Window = Library:Window({
 			Title = "VOODOO",
-			Subtitle = "v1.1.0 — made by you",
+			Subtitle = "v1.1.1 — made by you",
 			Icon = "rbxassetid://0",
 			ToggleKey = Enum.KeyCode.RightShift,
 			Theme = "Voodoo",                 -- see Library.Themes
@@ -65,7 +65,7 @@
 local V = {}
 
 V.Name = "Voodoo"
-V.Version = "1.1.0"
+V.Version = "1.1.1"
 V.Build = "2026.12.05"
 V.Debug = false
 
