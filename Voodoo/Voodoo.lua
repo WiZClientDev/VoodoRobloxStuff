@@ -2504,7 +2504,7 @@ function V.Splash.Play(callback, force)
 		Position = UDim2.fromOffset(0, 216),
 		Size = UDim2.new(1, 0, 0, 14),
 		Font = V.Font,
-		TextSize = 10,
+		TextSize = 11,
 		TextColor3 = V.Theme.Colors.Dim,
 		Text = "v" .. V.Version,
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -3328,7 +3328,7 @@ function V.CreateWindow(first, second)
 		Position = UDim2.fromOffset(14, 124),
 		Size = UDim2.new(1, -28, 0, 14),
 		Font = V.FontBold,
-		TextSize = 10,
+		TextSize = 11,
 		TextColor3 = V.Theme.Colors.Dim,
 		Text = "NAVIGATION",
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -3792,6 +3792,9 @@ function V.CreateWindow(first, second)
 		settleWindow()
 		if V.Motion.Enabled then
 			V.Motion.To(container, { Rotation = 0 }, 0.34, V.Motion.Pop)
+		else
+			-- Turning animations off mid-drag must not leave the window tilted.
+			container.Rotation = 0
 		end
 	end
 
@@ -4794,6 +4797,16 @@ function V.CreateRow(container, options)
 	local hasDesc = options.Desc ~= nil and options.Desc ~= ""
 	local height = options.Height or (hasDesc and 58 or 46)
 	local controlWidth = options.ControlWidth or 0
+	-- The control column is capped against the card width, so a narrow window
+	-- (min size, split-screen, phone) keeps room for the row label. Factories
+	-- that draw inside a control read the capped value back from the row.
+	local windowWidth = 800
+	if container.Window and container.Window.Container and container.Window.Container.Size then
+		windowWidth = container.Window.Container.Size.X.Offset
+	end
+	local cardWidth = windowWidth - V.Layout.SidebarWidth - 8 - V.Layout.ContentPad - 14 - 24
+	local maxControl = math.max(80, math.floor(cardWidth * 0.52))
+	controlWidth = math.min(controlWidth, maxControl)
 
 	local frame = V.Util.New("Frame", {
 		Name = options.Type .. "Row",
@@ -4881,6 +4894,7 @@ function V.CreateRow(container, options)
 		Control = control,
 		Divider = divider,
 		Height = height,
+		ControlWidth = controlWidth,
 	}
 
 	-- Subtle hover highlight. Buttons opt out with Hover = false.
@@ -6551,6 +6565,8 @@ V.Elements.Slider = function(container, first, second, third, fourth, fifth)
 		ControlWidth = controlWidth,
 		Height = options.Height,
 	})
+	-- Follow the width the row actually granted, not the requested one.
+	controlWidth = row.ControlWidth or controlWidth
 
 	-- Value readout doubles as a text input for exact values.
 	local valueBox = V.Util.New("TextBox", {
@@ -7074,7 +7090,7 @@ V.Elements.Dropdown = function(container, first, second, third, fourth)
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -4, 0.5, 0),
-		Size = UDim2.fromOffset(176, 32),
+		Size = UDim2.new(1, -8, 0, 32),
 		Font = V.Font,
 		TextSize = 12,
 		TextColor3 = V.Theme.Colors.Text,
@@ -7757,7 +7773,7 @@ V.Elements.Input = function(container, first, second, third, fourth)
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -4, 0.5, 0),
-		Size = UDim2.fromOffset(controlWidth - 12, 32),
+		Size = UDim2.new(1, -8, 0, 32),
 		Font = V.Font,
 		TextSize = 13,
 		TextColor3 = V.Theme.Colors.Text,
@@ -9629,7 +9645,7 @@ function V.Notify(first, second, third)
 		-- Clamped to the scaled viewport so the card cannot hang off a phone.
 		local viewport = (V.Camera and V.Camera.ViewportSize) or Vector2.new(1280, 720)
 		local uiScale = V.State.Scale or 1
-		local cardWidth = math.floor(math.min(340, math.max(220, viewport.X / uiScale - 48)))
+		local cardWidth = math.floor(math.max(80, math.min(340, viewport.X / uiScale - 48)))
 		local contentHeight = 0
 		if contentText ~= "" then
 			contentHeight = V.Util.TextHeight(V.Font, 12, contentText, cardWidth - 72)
@@ -10081,7 +10097,7 @@ function V.CreateDialog(first, second)
 	-- clamped against the scaled viewport instead.
 	local viewport = (V.Camera and V.Camera.ViewportSize) or Vector2.new(1280, 720)
 	local uiScale = V.State.Scale or 1
-	local dialogWidth = math.floor(math.min(380, math.max(260, viewport.X / uiScale - 48)))
+	local dialogWidth = math.floor(math.max(80, math.min(380, viewport.X / uiScale - 48)))
 
 	local card = V.Util.New("Frame", {
 		Name = "Dialog",
