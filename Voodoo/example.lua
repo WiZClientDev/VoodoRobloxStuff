@@ -23,7 +23,7 @@ local env = (getgenv and getgenv()) or _G
 -- The library build this menu is written against. A cached copy only counts if
 -- it is exactly this version: an older one lacks the current API and would fail
 -- halfway through the build, so it is replaced by the download instead.
-local REQUIRED = "1.3.0"
+local REQUIRED = "1.4.0"
 
 local Library = env.Voodoo
 if Library and Library.Version ~= REQUIRED then
@@ -98,7 +98,7 @@ local Window = Library:Window({
 	Subtitle = "example menu · " .. Library.Version,
 	Theme = "Voodoo",
 	Accent = Color3.fromRGB(139, 92, 246),
-	Size = UDim2.fromOffset(760, 520),
+	Size = UDim2.fromOffset(880, 620),
 	ToggleKey = Enum.KeyCode.RightShift,
 	SettingsTab = true,
 	Splash = true,

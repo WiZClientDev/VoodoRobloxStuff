@@ -3,7 +3,7 @@
 		V O O D O O   —   a complete, self-contained Roblox UI library
 	═══════════════════════════════════════════════════════════════════════════
 
-	Version : 1.3.0
+	Version : 1.4.0
 	Style   : Voodoo — dark glass, sliding tab indicator, dense rows, floating
 	          dropdowns, HSV colour picker, configs, keybind manager.
 	Motion  : a startup splash, window entrance, page crossfades, popups,
@@ -18,12 +18,12 @@
 
 		local Window = Library:Window({
 			Title = "VOODOO",
-			Subtitle = "v1.3.0 — made by you",
+			Subtitle = "v1.4.0 — made by you",
 			Icon = "rbxassetid://0",
 			ToggleKey = Enum.KeyCode.RightShift,
 			Theme = "Voodoo",                 -- see Library.Themes
 			Accent = Color3.fromRGB(139, 92, 246),
-			Size = UDim2.fromOffset(720, 480),
+			Size = UDim2.fromOffset(800, 540),
 		})
 
 		local Main = Window:Tab({ Title = "Main", Icon = "star" })
@@ -66,7 +66,7 @@
 local V = {}
 
 V.Name = "Voodoo"
-V.Version = "1.3.0"
+V.Version = "1.4.0"
 V.Build = "2026.12.07"
 V.Debug = false
 
@@ -1168,10 +1168,10 @@ V.FontMedium = Enum.Font.GothamMedium
 V.FontBold = Enum.Font.GothamBold
 V.FontMono = Enum.Font.Code
 
-V.TextSize = 13
-V.TextSizeSmall = 11
-V.TextSizeTiny = 10
-V.TextSizeTitle = 14
+V.TextSize = 14
+V.TextSizeSmall = 12
+V.TextSizeTiny = 11
+V.TextSizeTitle = 15
 
 -- Small set of glyphs so a tab can have an icon without shipping an image
 -- asset that might be moderated. Pass "rbxassetid://..." as an Icon instead and
@@ -1758,7 +1758,7 @@ function V.EnsureRoot()
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -18, 0, 18),
-		Size = UDim2.fromOffset(320, 600),
+		Size = UDim2.fromOffset(360, 640),
 		ZIndex = 400,
 	})
 	notifications.Parent = root
@@ -1877,7 +1877,7 @@ local function buildWatermark()
 		BackgroundColor3 = V.Theme.Colors.Sidebar,
 		BackgroundTransparency = 0.08,
 		Position = UDim2.fromOffset(18, 18),
-		Size = UDim2.fromOffset(10, 26),
+		Size = UDim2.fromOffset(10, 30),
 		AutomaticSize = Enum.AutomaticSize.X,
 		ZIndex = 600,
 		Visible = V.State.WatermarkVisible,
@@ -1890,7 +1890,7 @@ local function buildWatermark()
 
 	local accent = V.Util.New("Frame", {
 		Name = "Dot",
-		Size = UDim2.fromOffset(5, 5),
+		Size = UDim2.fromOffset(6, 6),
 		Position = UDim2.new(0, 0, 0.5, -2),
 		BackgroundColor3 = V.Theme.Colors.Accent,
 		BorderSizePixel = 0,
@@ -1906,7 +1906,7 @@ local function buildWatermark()
 		Size = UDim2.new(0, 0, 1, 0),
 		AutomaticSize = Enum.AutomaticSize.X,
 		Font = V.FontMedium,
-		TextSize = 11,
+		TextSize = 12,
 		TextColor3 = V.Theme.Colors.Text,
 		Text = "VOODOO",
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -2023,7 +2023,7 @@ local function buildKeybindList()
 		BackgroundTransparency = 0.08,
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 18, 1, -18),
-		Size = UDim2.fromOffset(210, 10),
+		Size = UDim2.fromOffset(232, 10),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		ZIndex = 600,
 		Visible = false,
@@ -2037,9 +2037,9 @@ local function buildKeybindList()
 	local title = V.Util.New("TextLabel", {
 		Name = "Title",
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 16),
+		Size = UDim2.new(1, 0, 0, 18),
 		Font = V.FontBold,
-		TextSize = 10,
+		TextSize = 11,
 		TextColor3 = V.Theme.Colors.Muted,
 		Text = "KEYBINDS",
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -2107,7 +2107,7 @@ function V.RefreshKeybindList()
 			local row = V.Util.New("Frame", {
 				Name = "Bind" .. shown,
 				BackgroundTransparency = 1,
-				Size = UDim2.new(1, 0, 0, 18),
+				Size = UDim2.new(1, 0, 0, 22),
 				LayoutOrder = shown,
 			})
 
@@ -2115,9 +2115,9 @@ function V.RefreshKeybindList()
 				Name = "Key",
 				BackgroundColor3 = V.Theme.Colors.PanelAlt,
 				BackgroundTransparency = 0,
-				Size = UDim2.fromOffset(42, 16),
+				Size = UDim2.fromOffset(48, 18),
 				Font = V.FontMedium,
-				TextSize = 10,
+				TextSize = 11,
 				TextColor3 = V.Theme.Colors.Text,
 				Text = V.Util.KeyName(keybind.Key),
 				TextTruncate = Enum.TextTruncate.AtEnd,
@@ -2131,10 +2131,10 @@ function V.RefreshKeybindList()
 			local label = V.Util.New("TextLabel", {
 				Name = "Title",
 				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(48, 0),
-				Size = UDim2.new(1, -72, 1, 0),
+				Position = UDim2.fromOffset(56, 0),
+				Size = UDim2.new(1, -82, 1, 0),
 				Font = V.Font,
-				TextSize = 11,
+				TextSize = 12,
 				TextColor3 = active and V.Theme.Colors.Text or V.Theme.Colors.Muted,
 				Text = tostring(keybind.Title or "Keybind"),
 				TextXAlignment = Enum.TextXAlignment.Left,
@@ -2220,13 +2220,17 @@ end
 -- ═══════════════════════════════════════════════════════════════════════════
 
 V.Layout = {
-	SidebarWidth = 196,
-	HeaderHeight = 58,
-	Corner = 12,
-	RowPadding = 12,
-	TabHeight = 34,
-	TabGap = 5,
-	ContentPad = 20,
+	SidebarWidth = 216,
+	HeaderHeight = 64,
+	Corner = 14,
+	RowPadding = 14,
+	TabHeight = 42,
+	TabGap = 6,
+	ContentPad = 22,
+	TabIconSize = 18,
+	TabTileSize = 26,
+	TabPipHeight = 18,
+	DragThreshold = 4,
 }
 
 -- Builds a glyph label or an image label depending on the icon string.
@@ -2377,7 +2381,7 @@ function V.Splash.Play(callback, force)
 	local holder = V.Util.Canvas(overlay, "Wordmark")
 	if holder then
 		hasGroup = true
-		holder.Size = UDim2.fromOffset(320, 236)
+		holder.Size = UDim2.fromOffset(360, 264)
 		holder.AnchorPoint = Vector2.new(0.5, 0.5)
 		holder.Position = UDim2.fromScale(0.5, 0.5)
 		holder.ZIndex = 951
@@ -2387,7 +2391,7 @@ function V.Splash.Play(callback, force)
 			Name = "Wordmark",
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
-			Size = UDim2.fromOffset(320, 236),
+			Size = UDim2.fromOffset(360, 264),
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
 			ZIndex = 951,
@@ -2401,10 +2405,10 @@ function V.Splash.Play(callback, force)
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 14),
-		Size = UDim2.fromOffset(58, 58),
+		Size = UDim2.fromOffset(66, 66),
 		ZIndex = 952,
 	})
-	V.Util.Corner(tile, 17)
+	V.Util.Corner(tile, 19)
 	V.BindTheme(tile, "BackgroundColor3", "Accent")
 	local tileStroke = V.Util.Stroke(tile, Color3.fromRGB(255, 255, 255), 1, 0.78)
 	tile.Parent = holder
@@ -2423,7 +2427,7 @@ function V.Splash.Play(callback, force)
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
 		Font = V.FontBold,
-		TextSize = 27,
+		TextSize = 31,
 		TextColor3 = V.AccentText(),
 		Text = "V",
 		ZIndex = 953,
@@ -2433,10 +2437,10 @@ function V.Splash.Play(callback, force)
 	local wordmark = V.Util.New("TextLabel", {
 		Name = "Title",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 98),
-		Size = UDim2.new(1, 0, 0, 36),
+		Position = UDim2.fromOffset(0, 108),
+		Size = UDim2.new(1, 0, 0, 40),
 		Font = V.FontBold,
-		TextSize = 28,
+		TextSize = 32,
 		TextColor3 = V.Theme.Colors.Text,
 		Text = splash.Title,
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -2456,10 +2460,10 @@ function V.Splash.Play(callback, force)
 	local byline = V.Util.New("TextLabel", {
 		Name = "Byline",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 134),
-		Size = UDim2.new(1, 0, 0, 16),
+		Position = UDim2.fromOffset(0, 150),
+		Size = UDim2.new(1, 0, 0, 18),
 		Font = V.FontMedium,
-		TextSize = 11,
+		TextSize = 12,
 		TextColor3 = V.Theme.Colors.Muted,
 		Text = splash.Subtitle,
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -2475,7 +2479,7 @@ function V.Splash.Play(callback, force)
 		BackgroundTransparency = 0.5,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 186),
+		Position = UDim2.new(0.5, 0, 0, 204),
 		Size = UDim2.fromOffset(0, 3),
 		ZIndex = 952,
 	})
@@ -2497,10 +2501,10 @@ function V.Splash.Play(callback, force)
 	local versionLabel = V.Util.New("TextLabel", {
 		Name = "Version",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 198),
-		Size = UDim2.new(1, 0, 0, 12),
+		Position = UDim2.fromOffset(0, 216),
+		Size = UDim2.new(1, 0, 0, 14),
 		Font = V.Font,
-		TextSize = 9,
+		TextSize = 10,
 		TextColor3 = V.Theme.Colors.Dim,
 		Text = "v" .. V.Version,
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -2525,13 +2529,13 @@ function V.Splash.Play(callback, force)
 	-- drift apart at any speed other than 100%.
 	V.Motion.To(wordmark, {
 		TextTransparency = 0,
-		Position = UDim2.fromOffset(0, 90),
+		Position = UDim2.fromOffset(0, 100),
 	}, 0.5, V.Motion.Quint, Enum.EasingDirection.Out, V.Motion.Duration(0.24))
 	V.Motion.To(byline, {
 		TextTransparency = 0,
-		Position = UDim2.fromOffset(0, 128),
+		Position = UDim2.fromOffset(0, 142),
 	}, 0.5, V.Motion.Quint, Enum.EasingDirection.Out, V.Motion.Duration(0.34))
-	V.Motion.To(track, { Size = UDim2.fromOffset(224, 3) }, 0.4, V.Motion.Soft, Enum.EasingDirection.Out, V.Motion.Duration(0.5))
+	V.Motion.To(track, { Size = UDim2.fromOffset(252, 3) }, 0.4, V.Motion.Soft, Enum.EasingDirection.Out, V.Motion.Duration(0.5))
 	V.Motion.To(fill, { Size = UDim2.fromScale(1, 1) }, 1.5, V.Motion.Soft, Enum.EasingDirection.Out, V.Motion.Duration(0.62))
 	V.Motion.To(versionLabel, { TextTransparency = 0.45 }, 0.4, V.Motion.Soft, Enum.EasingDirection.Out, V.Motion.Duration(0.8))
 
@@ -2662,9 +2666,9 @@ local function normalizeWindowOptions(first, second)
 	options.Theme = options.Theme or V.Theme.Name
 	options.Accent = options.Accent
 	options.Icon = options.Icon or options.Logo
-	options.Size = options.Size or UDim2.fromOffset(720, 480)
-	options.MinSize = options.MinSize or Vector2.new(470, 300)
-	options.MaxSize = options.MaxSize or Vector2.new(1400, 1000)
+	options.Size = options.Size or UDim2.fromOffset(800, 540)
+	options.MinSize = options.MinSize or Vector2.new(600, 420)
+	options.MaxSize = options.MaxSize or Vector2.new(1620, 1120)
 	options.ToggleKey = options.ToggleKey
 	options.MouseIcon = (options.MouseIcon ~= false)
 	options.User = options.User or {}
@@ -2837,35 +2841,55 @@ local function createTab(window, first, second)
 	end)
 	task.defer(refreshEmptyState)
 
-	-- The tab button in the sidebar.
+	-- The side tab: an icon tile, the label, and the shared accent pip that
+	-- slides between rows. A per-tab Height is honoured here and in the pip's
+	-- offset maths, so a custom row never leaves the bar pointing at the wrong
+	-- tab.
+	local tabHeight = tonumber(options.Height) or V.Layout.TabHeight
+	tab.TabHeight = tabHeight
 	local button = V.Util.New("Frame", {
 		Name = "Tab_" .. options.Title,
 		BackgroundColor3 = V.Theme.Colors.Selection,
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, V.Layout.TabHeight),
+		Size = UDim2.new(1, 0, 0, tabHeight),
 		LayoutOrder = tab.Index,
 		ClipsDescendants = true,
 	})
 	button.Parent = window.TabList
-	V.Util.Corner(button, 8)
+	V.Util.Corner(button, 10)
 	V.BindTheme(button, "BackgroundColor3", "Selection")
 
-	local icon = V.MakeIcon(options.Icon, 16, button)
+	local icon = V.MakeIcon(options.Icon, V.Layout.TabIconSize, button)
+	local tile
 	if icon then
-		icon.Position = UDim2.new(0, 14, 0.5, -8)
-		icon.AnchorPoint = Vector2.new(0, 0.5)
-		icon.Position = UDim2.new(0, 14, 0.5, 0)
+		tile = V.Util.New("Frame", {
+			Name = "IconTile",
+			BackgroundColor3 = V.Theme.Colors.Hover,
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 8, 0.5, 0),
+			Size = UDim2.fromOffset(V.Layout.TabTileSize, V.Layout.TabTileSize),
+			ZIndex = 1,
+		})
+		V.Util.Corner(tile, 7)
+		V.BindTheme(tile, "BackgroundColor3", "Hover")
+		tile.Parent = button
+		icon.AnchorPoint = Vector2.new(0.5, 0.5)
+		icon.Position = UDim2.fromScale(0.5, 0.5)
+		icon.Parent = tile
 		V.BindTheme(icon, icon.ClassName == "ImageLabel" and "ImageColor3" or "TextColor3", "Muted")
 		tab.IconLabel = icon
+		tab.IconTile = tile
 	end
 
+	local labelX = icon and 42 or 16
 	local label = V.Util.New("TextLabel", {
 		Name = "Label",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(options.Icon and 36 or 14, 0),
-		Size = UDim2.new(1, -(options.Icon and 42 or 20), 1, 0),
+		Position = UDim2.fromOffset(labelX, 0),
+		Size = UDim2.new(1, -(labelX + 8), 1, 0),
 		Font = V.FontMedium,
-		TextSize = 13,
+		TextSize = 14,
 		TextColor3 = V.Theme.Colors.Muted,
 		Text = options.Title,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -2892,6 +2916,11 @@ local function createTab(window, first, second)
 					active and V.Theme.Colors.Accent or V.Theme.Colors.Muted,
 			}, 0.13)
 		end
+		if tab.IconTile then
+			V.Util.Tween(tab.IconTile, {
+				BackgroundTransparency = active and 0.7 or (hovered and 0.86 or 1),
+			}, 0.16)
+		end
 	end
 
 	V.Connect(button.InputBegan, function(input)
@@ -2901,6 +2930,7 @@ local function createTab(window, first, second)
 				local mouse = V.Services.UserInputService:GetMouseLocation()
 				local origin = button.AbsolutePosition
 				V.Motion.Ripple(button, mouse.X - origin.X, mouse.Y - origin.Y, V.Theme.Colors.Accent)
+				V.Motion.Pop(button, 0.97, 0.16)
 				window:SelectTab(tab)
 			end
 		end
@@ -2908,10 +2938,17 @@ local function createTab(window, first, second)
 	V.Connect(button.MouseEnter, function()
 		hovered = true
 		refreshTabColors()
+		-- The row slides its label two pixels toward the page, so a hovered tab
+		-- reads as "pulled out" of the sidebar.
+		V.Motion.To(label, { Position = UDim2.fromOffset(labelX + 2, 0) }, 0.18)
+		if tile then
+			V.Motion.Pop(tile, 1.06, 0.2)
+		end
 	end)
 	V.Connect(button.MouseLeave, function()
 		hovered = false
 		refreshTabColors()
+		V.Motion.To(label, { Position = UDim2.fromOffset(labelX, 0) }, 0.18)
 	end)
 	tab.RefreshColors = refreshTabColors
 
@@ -3035,22 +3072,21 @@ function V.CreateWindow(first, second)
 		container.Size = UDim2.fromOffset(math.floor(width), math.floor(height))
 	end
 
-	local function clampWindowPosition()
+	local function clampWindowPosition(overrideWidth, overrideHeight)
 		local viewport = viewportSize()
-		local width = container.Size.X.Offset
-		local height = container.Size.Y.Offset
-		local x = container.Position.X.Offset
-		local y = container.Position.Y.Offset
-		-- Keep the whole window on screen whenever it fits: dragging it halfway
-		-- off would leave the header buttons unreachable.
-		if width <= viewport.X then
-			x = V.Util.Clamp(x, width / 2, viewport.X - width / 2)
-		else
-			x = V.Util.Clamp(x, viewport.X - width / 2, width / 2)
-		end
-		local minY = math.min(height / 2, viewport.Y - height / 2)
-		local maxY = math.max(height / 2, viewport.Y - height / 2)
-		y = V.Util.Clamp(y, minY, maxY)
+		-- A caller that is about to grow the window (restoring from minimize) can
+		-- pass the target size so the position is legal before the tween ends.
+		local width = overrideWidth or container.Size.X.Offset
+		local height = overrideHeight or container.Size.Y.Offset
+		-- Positions are centre-relative (the container is anchored 0.5, 0.5), so
+		-- the offset that keeps the window fully on screen runs from
+		-- -(viewport - size) / 2 to +(viewport - size) / 2. Clamping the offset as
+		-- if it were a left edge used to push every window into the bottom-right
+		-- quadrant, leaving the close button off-screen.
+		local limitX = math.max(0, (viewport.X - width) / 2)
+		local limitY = math.max(0, (viewport.Y - height) / 2)
+		local x = V.Util.Clamp(container.Position.X.Offset, -limitX, limitX)
+		local y = V.Util.Clamp(container.Position.Y.Offset, -limitY, limitY)
 		container.Position = UDim2.new(0.5, math.floor(x), 0.5, math.floor(y))
 	end
 
@@ -3145,7 +3181,7 @@ function V.CreateWindow(first, second)
 	local logoFrame = V.Util.New("Frame", {
 		Name = "Logo",
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 62),
+		Size = UDim2.new(1, 0, 0, 70),
 		ZIndex = 5,
 	})
 	logoFrame.Parent = sidebar
@@ -3155,8 +3191,8 @@ function V.CreateWindow(first, second)
 		logoIcon = V.Util.New("ImageLabel", {
 			Name = "LogoIcon",
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(14, 15),
-			Size = UDim2.fromOffset(32, 32),
+			Position = UDim2.fromOffset(14, 16),
+			Size = UDim2.fromOffset(38, 38),
 			Image = options.Icon,
 			ScaleType = Enum.ScaleType.Fit,
 		})
@@ -3165,17 +3201,17 @@ function V.CreateWindow(first, second)
 			Name = "LogoIcon",
 			BackgroundColor3 = V.Theme.Colors.Accent,
 			BorderSizePixel = 0,
-			Position = UDim2.fromOffset(14, 15),
-			Size = UDim2.fromOffset(32, 32),
+			Position = UDim2.fromOffset(14, 16),
+			Size = UDim2.fromOffset(38, 38),
 		})
-		V.Util.Corner(logoIcon, 9)
+		V.Util.Corner(logoIcon, 11)
 		V.BindTheme(logoIcon, "BackgroundColor3", "Accent")
 		local glyph = V.Util.New("TextLabel", {
 			Name = "Glyph",
 			BackgroundTransparency = 1,
 			Size = UDim2.fromScale(1, 1),
 			Font = V.FontBold,
-			TextSize = 17,
+			TextSize = 20,
 			TextColor3 = V.Util.ContrastText(V.Theme.Colors.Accent),
 			Text = "V",
 		})
@@ -3187,10 +3223,10 @@ function V.CreateWindow(first, second)
 	local titleLabel = V.Util.New("TextLabel", {
 		Name = "Title",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(56, 15),
-		Size = UDim2.new(1, -66, 0, 18),
+		Position = UDim2.fromOffset(64, 17),
+		Size = UDim2.new(1, -76, 0, 20),
 		Font = V.FontBold,
-		TextSize = 15,
+		TextSize = 16,
 		TextColor3 = V.Theme.Colors.Text,
 		Text = options.Title,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -3202,10 +3238,10 @@ function V.CreateWindow(first, second)
 	local subtitleLabel = V.Util.New("TextLabel", {
 		Name = "Subtitle",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(56, 34),
-		Size = UDim2.new(1, -66, 0, 14),
+		Position = UDim2.fromOffset(64, 38),
+		Size = UDim2.new(1, -76, 0, 15),
 		Font = V.Font,
-		TextSize = 10,
+		TextSize = 11,
 		TextColor3 = V.Theme.Colors.Muted,
 		Text = options.Subtitle,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -3219,8 +3255,8 @@ function V.CreateWindow(first, second)
 		Name = "Search",
 		BackgroundColor3 = V.Theme.Colors.InputBg,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(10, 66),
-		Size = UDim2.new(1, -20, 0, 32),
+		Position = UDim2.fromOffset(10, 78),
+		Size = UDim2.new(1, -20, 0, 38),
 		ZIndex = 5,
 	})
 	V.Util.Corner(searchBox, 8)
@@ -3232,10 +3268,10 @@ function V.CreateWindow(first, second)
 	local searchGlyph = V.Util.New("TextLabel", {
 		Name = "Glyph",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(10, 0),
-		Size = UDim2.fromOffset(16, 32),
+		Position = UDim2.fromOffset(12, 0),
+		Size = UDim2.fromOffset(18, 38),
 		Font = V.FontMedium,
-		TextSize = 14,
+		TextSize = 16,
 		TextColor3 = V.Theme.Colors.Dim,
 		Text = V.Glyph("search", "⌕"),
 	})
@@ -3245,10 +3281,10 @@ function V.CreateWindow(first, second)
 	local searchInput = V.Util.New("TextBox", {
 		Name = "Input",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(30, 0),
-		Size = UDim2.new(1, -38, 1, 0),
+		Position = UDim2.fromOffset(36, 0),
+		Size = UDim2.new(1, -46, 1, 0),
 		Font = V.Font,
-		TextSize = 12,
+		TextSize = 13,
 		TextColor3 = V.Theme.Colors.Text,
 		PlaceholderColor3 = V.Theme.Colors.Dim,
 		PlaceholderText = "Search anything…",
@@ -3260,13 +3296,23 @@ function V.CreateWindow(first, second)
 	V.BindTheme(searchInput, "PlaceholderColor3", "Dim")
 	searchInput.Parent = searchBox
 
+	-- Focus state: the field's border and glyph warm up to the accent colour.
+	V.Connect(searchInput.Focused, function()
+		V.Motion.To(searchStroke, { Color = V.Theme.Colors.Accent, Transparency = 0 }, 0.16)
+		V.Motion.To(searchGlyph, { TextColor3 = V.Theme.Colors.Accent }, 0.16)
+	end)
+	V.Connect(searchInput.FocusLost, function()
+		V.Motion.To(searchStroke, { Color = V.Theme.Colors.Outline, Transparency = 0.4 }, 0.16)
+		V.Motion.To(searchGlyph, { TextColor3 = V.Theme.Colors.Dim }, 0.16)
+	end)
+
 	-- tab list
 	local tabScroll = V.Util.New("ScrollingFrame", {
 		Name = "TabScroll",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(10, 108),
-		Size = UDim2.new(1, -20, 1, -178),
+		Position = UDim2.fromOffset(10, 142),
+		Size = UDim2.new(1, -20, 1, -226),
 		CanvasSize = UDim2.new(0, 0, 0, 0),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollBarThickness = 0,
@@ -3274,6 +3320,23 @@ function V.CreateWindow(first, second)
 		ZIndex = 5,
 	})
 	tabScroll.Parent = sidebar
+
+	-- Small caption above the side tabs, so the list reads as navigation.
+	local navLabel = V.Util.New("TextLabel", {
+		Name = "NavLabel",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(14, 124),
+		Size = UDim2.new(1, -28, 0, 14),
+		Font = V.FontBold,
+		TextSize = 10,
+		TextColor3 = V.Theme.Colors.Dim,
+		Text = "NAVIGATION",
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 5,
+	})
+	V.BindTheme(navLabel, "TextColor3", "Dim")
+	navLabel.Parent = sidebar
+	window.NavLabel = navLabel
 
 	local tabList = V.Util.New("Frame", {
 		Name = "Tabs",
@@ -3292,8 +3355,8 @@ function V.CreateWindow(first, second)
 		BackgroundColor3 = V.Theme.Colors.Accent,
 		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(0, 9),
-		Size = UDim2.fromOffset(3, 16),
+		Position = UDim2.fromOffset(2, 12),
+		Size = UDim2.fromOffset(3, V.Layout.TabPipHeight),
 		Visible = false,
 		ZIndex = 6,
 	})
@@ -3313,10 +3376,11 @@ function V.CreateWindow(first, second)
 				break
 			end
 			if other.TabButton and other.TabButton.Visible then
-				y = y + V.Layout.TabHeight + V.Layout.TabGap
+				y = y + (other.TabHeight or V.Layout.TabHeight) + V.Layout.TabGap
 			end
 		end
-		local target = UDim2.fromOffset(0, y + 9)
+		local height = tab.TabHeight or V.Layout.TabHeight
+		local target = UDim2.fromOffset(2, y + math.floor((height - V.Layout.TabPipHeight) / 2))
 		tabPip.Visible = true
 		if instant or not V.Motion.Enabled then
 			tabPip.Position = target
@@ -3350,7 +3414,7 @@ function V.CreateWindow(first, second)
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 10, 1, -10),
-		Size = UDim2.new(1, -20, 0, 54),
+		Size = UDim2.new(1, -20, 0, 62),
 		ZIndex = 5,
 	})
 	V.Util.Corner(footer, 10)
@@ -3361,22 +3425,22 @@ function V.CreateWindow(first, second)
 		Name = "Avatar",
 		BackgroundColor3 = V.Theme.Colors.Hover,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(10, 11),
-		Size = UDim2.fromOffset(32, 32),
+		Position = UDim2.fromOffset(10, 13),
+		Size = UDim2.fromOffset(36, 36),
 		Image = user.Avatar or (user.UserId and ("rbxthumb://type=AvatarHeadShot&id=" .. tostring(user.UserId) .. "&w=64&h=64")) or "",
 		ScaleType = Enum.ScaleType.Crop,
 		ZIndex = 6,
 	})
-	V.Util.Corner(avatar, 16)
+	V.Util.Corner(avatar, 18)
 	avatar.Parent = footer
 
 	local userName = V.Util.New("TextLabel", {
 		Name = "Name",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(50, 11),
-		Size = UDim2.new(1, -94, 0, 15),
+		Position = UDim2.fromOffset(56, 13),
+		Size = UDim2.new(1, -122, 0, 16),
 		Font = V.FontMedium,
-		TextSize = 12,
+		TextSize = 13,
 		TextColor3 = V.Theme.Colors.Text,
 		Text = user.Name,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -3389,10 +3453,10 @@ function V.CreateWindow(first, second)
 	local userTag = V.Util.New("TextLabel", {
 		Name = "Tag",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(50, 29),
-		Size = UDim2.new(1, -94, 0, 13),
+		Position = UDim2.fromOffset(56, 33),
+		Size = UDim2.new(1, -122, 0, 14),
 		Font = V.Font,
-		TextSize = 10,
+		TextSize = 11,
 		TextColor3 = V.Theme.Colors.Accent,
 		Text = user.Tag,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -3409,10 +3473,10 @@ function V.CreateWindow(first, second)
 			BackgroundColor3 = V.Theme.Colors.Hover,
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -10 - ((order - 1) * 24), 0.5, 0),
-			Size = UDim2.fromOffset(20, 20),
+			Position = UDim2.new(1, -10 - ((order - 1) * 28), 0.5, 0),
+			Size = UDim2.fromOffset(24, 24),
 			Font = V.FontMedium,
-			TextSize = 12,
+			TextSize = 13,
 			TextColor3 = V.Theme.Colors.Muted,
 			Text = glyph,
 			AutoButtonColor = false,
@@ -3473,8 +3537,8 @@ function V.CreateWindow(first, second)
 		BackgroundTransparency = 0.5,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 20, 1, 0),
-		Size = UDim2.new(1, -38, 0, 1),
+		Position = UDim2.new(0, 22, 1, 0),
+		Size = UDim2.new(1, -46, 0, 1),
 		ZIndex = 5,
 	})
 	V.BindTheme(headerDivider, "BackgroundColor3", "Outline")
@@ -3483,10 +3547,10 @@ function V.CreateWindow(first, second)
 	local headerTitle = V.Util.New("TextLabel", {
 		Name = "Title",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(20, 14),
-		Size = UDim2.new(1, -110, 0, 18),
+		Position = UDim2.fromOffset(22, 15),
+		Size = UDim2.new(1, -124, 0, 20),
 		Font = V.FontBold,
-		TextSize = 16,
+		TextSize = 17,
 		TextColor3 = V.Theme.Colors.Text,
 		Text = "",
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -3499,10 +3563,10 @@ function V.CreateWindow(first, second)
 	local headerSubtitle = V.Util.New("TextLabel", {
 		Name = "Subtitle",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(20, 34),
-		Size = UDim2.new(1, -110, 0, 14),
+		Position = UDim2.fromOffset(22, 39),
+		Size = UDim2.new(1, -124, 0, 15),
 		Font = V.Font,
-		TextSize = 11,
+		TextSize = 12,
 		TextColor3 = V.Theme.Colors.Muted,
 		Text = "",
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -3519,9 +3583,9 @@ function V.CreateWindow(first, second)
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, -offset, 0.5, 0),
-			Size = UDim2.fromOffset(26, 26),
+			Size = UDim2.fromOffset(30, 30),
 			Font = V.FontMedium,
-			TextSize = 13,
+			TextSize = 14,
 			TextColor3 = V.Theme.Colors.Muted,
 			Text = glyph,
 			AutoButtonColor = false,
@@ -3550,13 +3614,13 @@ function V.CreateWindow(first, second)
 		return button
 	end
 
-		headerButton(V.Glyph("close", "✖"), 12, function()
+		headerButton(V.Glyph("close", "✖"), 14, function()
 		-- Closing hides the window; the toggle key (or Window:Toggle) brings it
 		-- back. Window:Destroy is the irreversible version and is part of the API.
 		window:SetVisible(false)
 
 	end, "Close")
-	window.MinimizeButton = headerButton("—", 44, function()
+	window.MinimizeButton = headerButton("—", 50, function()
 		window:Minimize(not window.Minimized)
 	end, "Minimize")
 
@@ -3625,23 +3689,69 @@ function V.CreateWindow(first, second)
 	window.WatermarkButton = watermarkButton
 
 	-- ── dragging ───────────────────────────────────────────────────────────
+	-- The window can be grabbed by its header, logo, sidebar, footer or the
+	-- empty part of the tab rail. A small threshold keeps a click on a tab or a
+	-- footer button from nudging the window, and a focused text field or the
+	-- search box never starts a drag.
 	local dragging = false
 	local dragStart
 	local startPosition
+	local dragMoved = false
+	local lastDragX = 0
+	local lastTilt = 0
+
+	-- One owner for the lift/restore used by both moving and resizing.
+	local function liftWindow()
+		V.Motion.To(shadow, { BackgroundTransparency = 0.62 }, 0.15)
+		V.Motion.To(shadowBack, { BackgroundTransparency = 0.8 }, 0.15)
+		V.Motion.To(mainStroke, { Transparency = 0.04 }, 0.15)
+	end
+
+	local function settleWindow(time)
+		V.Motion.To(shadow, { BackgroundTransparency = 0.72 }, time or 0.22)
+		V.Motion.To(shadowBack, { BackgroundTransparency = 0.88 }, time or 0.22)
+		V.Motion.To(mainStroke, { Transparency = 0.15 }, time or 0.22)
+	end
+
+	local function overSearch(input)
+		local position = input.Position
+		local at = searchBox.AbsolutePosition
+		local size = searchBox.AbsoluteSize
+		if not position or V.typeof(at) ~= "Vector2" or V.typeof(size) ~= "Vector2" then
+			return false
+		end
+		return position.X >= at.X and position.X <= at.X + size.X
+			and position.Y >= at.Y and position.Y <= at.Y + size.Y
+	end
 
 	local function beginDrag(input)
 		if input.UserInputType ~= Enum.UserInputType.MouseButton1
 			and input.UserInputType ~= Enum.UserInputType.Touch then
 			return
 		end
+		if V.Splash.Active then
+			return
+		end
+		local inputService = V.Services.UserInputService
+		if inputService and inputService.GetFocusedTextBox and inputService:GetFocusedTextBox() then
+			return
+		end
+		if overSearch(input) then
+			return
+		end
 		if V.CloseAllPopups then
 			V.CloseAllPopups()
 		end
 		dragging = true
+		dragMoved = false
 		dragStart = Vector2.new(input.Position.X, input.Position.Y)
 		startPosition = Vector2.new(container.Position.X.Offset, container.Position.Y.Offset)
-		-- Lift the shadow while the window is held, like a card picked up.
-		V.Motion.To(shadow, { BackgroundTransparency = 0.68 }, 0.15)
+		-- Seeded from the resting position, so the first frame of a drag does
+		-- not read the whole window offset as a sideways flick.
+		lastDragX = startPosition.X
+		lastTilt = 0
+		-- Lift the window while it is held, like a card picked up.
+		liftWindow()
 	end
 
 	local function updateDrag(input)
@@ -3649,19 +3759,71 @@ function V.CreateWindow(first, second)
 			return
 		end
 		local delta = Vector2.new(input.Position.X, input.Position.Y) - dragStart
+		if not dragMoved then
+			if math.sqrt(delta.X * delta.X + delta.Y * delta.Y) < V.Layout.DragThreshold then
+				return
+			end
+			dragMoved = true
+		end
 		local scale = V.State.Scale or 1
 		local newX = startPosition.X + delta.X / scale
 		local newY = startPosition.Y + delta.Y / scale
 		container.Position = UDim2.new(0.5, math.floor(newX), 0.5, math.floor(newY))
+		-- A degree of tilt follows the horizontal travel, so the window reads as
+		-- a card being carried rather than a rectangle being snapped.
+		if V.Motion.Enabled then
+			local tilt = V.Util.Clamp((newX - lastDragX) * 0.06, -1.4, 1.4)
+			lastDragX = newX
+			-- A deadband keeps a slow drag from creating a tween every frame for
+			-- changes too small to see.
+			if math.abs(tilt - lastTilt) >= 0.12 then
+				lastTilt = tilt
+				V.Motion.To(container, { Rotation = tilt }, 0.14, V.Motion.Soft)
+			end
+		end
 		clampWindowPosition()
 	end
 
-	V.Connect(header.InputBegan, beginDrag)
-	V.Connect(logoFrame.InputBegan, function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 then
-			beginDrag(input)
+	local function endDrag()
+		if not dragging then
+			return
 		end
-	end)
+		dragging = false
+		settleWindow()
+		if V.Motion.Enabled then
+			V.Motion.To(container, { Rotation = 0 }, 0.34, V.Motion.Pop)
+		end
+	end
+
+	-- A surface that can move the window. `doubleClick` adds the title-bar
+	-- behaviour: a second press within a third of a second fills the screen and
+	-- restores on the next one, without starting another drag.
+	local lastHeaderPress = 0
+	local function dragSurface(surface, touch, doubleClick)
+		V.Connect(surface.InputBegan, function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 then
+				if doubleClick then
+					local now = os.clock()
+					if lastHeaderPress > 0 and now - lastHeaderPress <= 0.32 then
+						lastHeaderPress = 0
+						window:ToggleMaximize()
+						return
+					end
+					lastHeaderPress = now
+				end
+				beginDrag(input)
+			elseif touch and input.UserInputType == Enum.UserInputType.Touch then
+				beginDrag(input)
+			end
+		end)
+	end
+
+	dragSurface(header, true, true)
+	dragSurface(logoFrame, true)
+	dragSurface(sidebar)
+	dragSurface(footer)
+	dragSurface(tabScroll)
+
 	V.Connect(V.Services.UserInputService.InputChanged, function(input)
 		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
 			or input.UserInputType == Enum.UserInputType.Touch) then
@@ -3671,10 +3833,7 @@ function V.CreateWindow(first, second)
 	V.Connect(V.Services.UserInputService.InputEnded, function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1
 			or input.UserInputType == Enum.UserInputType.Touch then
-			if dragging then
-				dragging = false
-				V.Motion.To(shadow, { BackgroundTransparency = 0.78 }, 0.22)
-			end
+			endDrag()
 		end
 	end)
 
@@ -3684,9 +3843,9 @@ function V.CreateWindow(first, second)
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.new(1, -3, 1, -2),
-		Size = UDim2.fromOffset(14, 14),
+		Size = UDim2.fromOffset(16, 16),
 		Font = V.Font,
-		TextSize = 10,
+		TextSize = 11,
 		TextColor3 = V.Theme.Colors.Dim,
 		Text = "◢",
 		ZIndex = 10,
@@ -3694,14 +3853,17 @@ function V.CreateWindow(first, second)
 	V.BindTheme(grip, "TextColor3", "Dim")
 	grip.Parent = main
 	window.ResizeGrip = grip
+	local resizing = false
 	V.Connect(grip.MouseEnter, function()
 		V.Motion.To(grip, { TextColor3 = V.Theme.Colors.Accent }, 0.16)
+		V.Motion.Pop(grip, 1.18, 0.18)
 	end)
 	V.Connect(grip.MouseLeave, function()
-		V.Motion.To(grip, { TextColor3 = V.Theme.Colors.Dim }, 0.16)
+		if not resizing then
+			V.Motion.To(grip, { TextColor3 = V.Theme.Colors.Dim }, 0.16)
+		end
 	end)
 
-	local resizing = false
 	local resizeStart
 	local startSize
 
@@ -3711,6 +3873,8 @@ function V.CreateWindow(first, second)
 			resizing = true
 			resizeStart = Vector2.new(input.Position.X, input.Position.Y)
 			startSize = Vector2.new(container.Size.X.Offset, container.Size.Y.Offset)
+			liftWindow()
+			V.Motion.To(grip, { Rotation = 45 }, 0.18)
 		end
 	end)
 	V.Connect(V.Services.UserInputService.InputChanged, function(input)
@@ -3736,7 +3900,11 @@ function V.CreateWindow(first, second)
 	V.Connect(V.Services.UserInputService.InputEnded, function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1
 			or input.UserInputType == Enum.UserInputType.Touch then
-			resizing = false
+			if resizing then
+				resizing = false
+				settleWindow()
+				V.Motion.To(grip, { Rotation = 0, TextColor3 = V.Theme.Colors.Dim }, 0.22, V.Motion.Pop)
+			end
 		end
 	end)
 
@@ -3953,12 +4121,12 @@ function V.CreateWindow(first, second)
 			self.MinimizeButton.Text = minimized and "+" or "—"
 		end
 		if self.ResizeGrip then
-			self.ResizeGrip.Visible = not minimized
+			self.ResizeGrip.Visible = (not minimized) and (not self.Maximized)
 		end
 		if minimized then
 			self.RestoreSize = Vector2.new(container.Size.X.Offset, container.Size.Y.Offset)
 
-			V.Util.Tween(container, { Size = UDim2.fromOffset(self.RestoreSize.X, V.Layout.HeaderHeight + 12) }, 0.2)
+			V.Util.Tween(container, { Size = UDim2.fromOffset(self.RestoreSize.X, V.Layout.HeaderHeight + 14) }, 0.2)
 			sidebar.Visible = false
 			for _, tab in ipairs(self.Tabs) do
 				if self.SetPageShown then
@@ -3975,6 +4143,9 @@ function V.CreateWindow(first, second)
 		else
 			if self.RestoreSize then
 				V.Util.Tween(container, { Size = UDim2.fromOffset(self.RestoreSize.X, self.RestoreSize.Y) }, 0.2)
+				-- The clamp during the collapsed state used the title-bar height, so
+				-- restoring the full height can leave the window below the screen.
+				clampWindowPosition(self.RestoreSize.X, self.RestoreSize.Y)
 			end
 			sidebar.Visible = true
 			V.Util.Tween(content, {
@@ -3988,6 +4159,63 @@ function V.CreateWindow(first, second)
 					self.SelectedTab.Page.Visible = true
 				end
 			end
+		end
+		return self
+	end
+
+	-- Fill the viewport (minus a margin) and come back to the exact previous
+	-- size and position. Double-clicking the title bar calls this.
+	function window:ToggleMaximize()
+		if self.Destroyed or self.Minimized then
+			return self
+		end
+		local viewport = viewportSize()
+		if not self.Maximized then
+			self.MaxRestorePosition = Vector2.new(container.Position.X.Offset, container.Position.Y.Offset)
+			self.MaxRestoreSize = Vector2.new(container.Size.X.Offset, container.Size.Y.Offset)
+			self.Maximized = true
+			local targetSize = UDim2.fromOffset(
+				math.floor(math.max(320, viewport.X - 28)),
+				math.floor(math.max(240, viewport.Y - 28))
+			)
+			if V.Motion.Enabled then
+				V.Motion.To(container, { Size = targetSize, Position = UDim2.new(0.5, 0, 0.5, 0) }, 0.28, V.Motion.Quint)
+			else
+				container.Size = targetSize
+				container.Position = UDim2.new(0.5, 0, 0.5, 0)
+			end
+			if self.ResizeGrip then
+				self.ResizeGrip.Visible = false
+			end
+		else
+			self.Maximized = false
+			local size = self.MaxRestoreSize
+			local position = self.MaxRestorePosition
+			if V.Motion.Enabled then
+				if size then
+					V.Motion.To(container, { Size = UDim2.fromOffset(size.X, size.Y) }, 0.28, V.Motion.Quint)
+				end
+				if position then
+					V.Motion.To(container, { Position = UDim2.new(0.5, position.X, 0.5, position.Y) }, 0.28, V.Motion.Quint)
+				end
+			else
+				if size then
+					container.Size = UDim2.fromOffset(size.X, size.Y)
+				end
+				if position then
+					container.Position = UDim2.new(0.5, position.X, 0.5, position.Y)
+				end
+			end
+			if self.ResizeGrip then
+				self.ResizeGrip.Visible = true
+			end
+		end
+		return self
+	end
+
+	function window:Maximize(maximized)
+		if (maximized ~= false) ~= self.Maximized then
+			return self:ToggleMaximize()
 		end
 		return self
 	end
@@ -4564,7 +4792,7 @@ function V.CreateRow(container, options)
 	end
 
 	local hasDesc = options.Desc ~= nil and options.Desc ~= ""
-	local height = options.Height or (hasDesc and 52 or 40)
+	local height = options.Height or (hasDesc and 58 or 46)
 	local controlWidth = options.ControlWidth or 0
 
 	local frame = V.Util.New("Frame", {
@@ -4591,10 +4819,10 @@ function V.CreateRow(container, options)
 	local title = V.Util.New("TextLabel", {
 		Name = "Title",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(10, hasDesc and 9 or 0),
-		Size = UDim2.new(1, -(controlWidth + 26), hasDesc and 17 or height, 0),
+		Position = UDim2.fromOffset(12, hasDesc and 10 or 0),
+		Size = UDim2.new(1, -(controlWidth + 30), hasDesc and 19 or height, 0),
 		Font = V.FontMedium,
-		TextSize = 13,
+		TextSize = V.TextSize,
 		TextColor3 = V.Theme.Colors.Text,
 		Text = tostring(options.Title or ""),
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -4609,10 +4837,10 @@ function V.CreateRow(container, options)
 		desc = V.Util.New("TextLabel", {
 			Name = "Desc",
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(10, 27),
-			Size = UDim2.new(1, -(options.ControlWidth or 30) - 24, 0, 14),
+			Position = UDim2.fromOffset(12, 32),
+			Size = UDim2.new(1, -(options.ControlWidth or 30) - 28, 0, 15),
 			Font = V.Font,
-			TextSize = 11,
+			TextSize = V.TextSizeSmall,
 			TextColor3 = V.Theme.Colors.Muted,
 			Text = tostring(options.Desc),
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -4786,7 +5014,7 @@ function V.CreateSection(parent, first, second)
 		local header = V.Util.New("Frame", {
 			Name = "Header",
 			BackgroundTransparency = 1,
-			Size = UDim2.new(1, 0, 0, 28),
+			Size = UDim2.new(1, 0, 0, 32),
 			Position = UDim2.fromOffset(0, 0),
 		})
 		header.Parent = holder
@@ -4797,8 +5025,8 @@ function V.CreateSection(parent, first, second)
 			Name = "Marker",
 			BackgroundColor3 = V.Theme.Colors.Accent,
 			BorderSizePixel = 0,
-			Position = UDim2.fromOffset(0, 9),
-			Size = UDim2.fromOffset(2, 10),
+			Position = UDim2.fromOffset(0, 11),
+			Size = UDim2.fromOffset(2, 12),
 		})
 		V.Util.Corner(marker, 1)
 		V.BindTheme(marker, "BackgroundColor3", "Accent")
@@ -4807,10 +5035,10 @@ function V.CreateSection(parent, first, second)
 		local headerLabel = V.Util.New("TextLabel", {
 			Name = "Title",
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(10, 7),
-			Size = UDim2.new(1, -40, 0, 14),
+			Position = UDim2.fromOffset(12, 9),
+			Size = UDim2.new(1, -44, 0, 15),
 			Font = V.FontBold,
-			TextSize = 11,
+			TextSize = 12,
 			TextColor3 = V.Theme.Colors.Muted,
 			Text = string.upper(tostring(options.Title)),
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -4842,7 +5070,7 @@ function V.CreateSection(parent, first, second)
 		section.HeaderFrame = header
 		section.HeaderLabel = headerLabel
 					section.Chevron = chevron
-		y = 28
+		y = 32
 	end
 
 	local card = V.Util.New("Frame", {
@@ -4853,7 +5081,7 @@ function V.CreateSection(parent, first, second)
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 	})
-	V.Util.Corner(card, 10)
+	V.Util.Corner(card, 12)
 	V.BindTheme(card, "BackgroundColor3", "Panel")
 	V.Util.Stroke(card, V.Theme.Colors.Outline, 1, 0.2)
 	card.Parent = holder
@@ -4878,7 +5106,7 @@ function V.CreateSection(parent, first, second)
 		AutomaticSize = Enum.AutomaticSize.Y,
 	})
 	content.Parent = card
-	V.Util.Pad(content, 0, { Top = 10, Bottom = 10, Left = 10, Right = 10 })
+	V.Util.Pad(content, 0, { Top = 12, Bottom = 12, Left = 12, Right = 12 })
 	V.Util.List(content, 0)
 
 	section.Frame = holder
@@ -5057,7 +5285,7 @@ function V.CreateTabbox(parent, options)
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 	})
-	V.Util.Corner(card, 10)
+	V.Util.Corner(card, 12)
 	V.BindTheme(card, "BackgroundColor3", "Panel")
 	V.Util.Stroke(card, V.Theme.Colors.Outline, 1, 0.2)
 	card.Parent = holder
@@ -5162,17 +5390,17 @@ function V.CreateTabbox(parent, options)
 			Name = "Tab_" .. pageOptions.Title,
 			BackgroundColor3 = V.Theme.Colors.PanelAlt,
 			BackgroundTransparency = 1,
-			Size = UDim2.fromOffset(10, 24),
+			Size = UDim2.fromOffset(10, 30),
 			AutomaticSize = Enum.AutomaticSize.X,
 			Font = V.FontMedium,
-			TextSize = 11,
+			TextSize = 12,
 			TextColor3 = V.Theme.Colors.Muted,
 			Text = pageOptions.Title,
 			AutoButtonColor = false,
 			LayoutOrder = page.Index,
 		})
-		V.Util.Corner(button, 5)
-		V.Util.Pad(button, 0, { Left = 10, Right = 10, Top = 0, Bottom = 0 })
+		V.Util.Corner(button, 7)
+		V.Util.Pad(button, 0, { Left = 12, Right = 12, Top = 0, Bottom = 0 })
 		V.BindTheme(button, "BackgroundColor3", "PanelAlt")
 		button.Parent = self.Header
 		page.TabButton = button
@@ -5638,7 +5866,7 @@ V.Elements.Button = function(container, first, second)
 	local baseTarget = container.GetRowTarget and container:GetRowTarget() or container
 
 	local hasDesc = options.Desc ~= nil and options.Desc ~= ""
-	local height = options.Height or (hasDesc and 44 or 32)
+	local height = options.Height or (hasDesc and 52 or 38)
 
 	local rowFrame = V.Util.New("Frame", {
 		Name = "ButtonRow",
@@ -5672,10 +5900,10 @@ V.Elements.Button = function(container, first, second)
 	local label = V.Util.New("TextLabel", {
 		Name = "Label",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(12, hasDesc and 7 or 0),
-		Size = UDim2.new(1, -24, hasDesc and 15 or 1, hasDesc and 0 or 0),
+		Position = UDim2.fromOffset(12, hasDesc and 9 or 0),
+		Size = UDim2.new(1, -24, hasDesc and 17 or 1, hasDesc and 0 or 0),
 		Font = V.FontMedium,
-		TextSize = 13,
+		TextSize = V.TextSize,
 		TextColor3 = V.Theme.Colors.Text,
 		Text = tostring(title),
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -5686,14 +5914,14 @@ V.Elements.Button = function(container, first, second)
 	label.Parent = button
 
 	if hasDesc then
-		label.Size = UDim2.new(1, -24, 0, 15)
+		label.Size = UDim2.new(1, -24, 0, 17)
 		local desc = V.Util.New("TextLabel", {
 			Name = "Desc",
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(12, 22),
-			Size = UDim2.new(1, -24, 0, 13),
+			Position = UDim2.fromOffset(12, 27),
+			Size = UDim2.new(1, -24, 0, 15),
 			Font = V.Font,
-			TextSize = 11,
+			TextSize = 12,
 			TextColor3 = V.Theme.Colors.Muted,
 			Text = tostring(options.Desc),
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -5709,14 +5937,14 @@ V.Elements.Button = function(container, first, second)
 		if icon then
 			icon.AnchorPoint = Vector2.new(0, 0.5)
 			icon.Position = UDim2.new(0, 10, 0.5, 0)
-			label.Position = UDim2.fromOffset(30, label.Position.Y.Offset)
-			label.Size = UDim2.new(1, -42, label.Size.Y.Scale, label.Size.Y.Offset)
+			label.Position = UDim2.fromOffset(32, label.Position.Y.Offset)
+			label.Size = UDim2.new(1, -46, label.Size.Y.Scale, label.Size.Y.Offset)
 			if hasDesc then
 				-- keep description aligned under the title
 				for _, child in ipairs(button:GetChildren()) do
 					if child.Name == "Desc" then
-						child.Position = UDim2.fromOffset(30, 22)
-						child.Size = UDim2.new(1, -42, 0, 13)
+						child.Position = UDim2.fromOffset(32, 27)
+						child.Size = UDim2.new(1, -46, 0, 15)
 					end
 				end
 			end
@@ -5831,7 +6059,7 @@ V.Elements.Progress = function(container, first, second)
 		Type = "Progress",
 		Title = element.Title,
 		Desc = element.Desc,
-		Height = element.Desc and 58 or 46,
+		Height = element.Desc and 66 or 54,
 		Hover = false,
 	})
 
@@ -5839,12 +6067,12 @@ V.Elements.Progress = function(container, first, second)
 		Name = "Track",
 		BackgroundColor3 = V.Theme.Colors.InputBg,
 		BorderSizePixel = 0,
-		Position = UDim2.new(0, 12, 1, -15),
-		Size = UDim2.new(1, -24, 0, 5),
+		Position = UDim2.new(0, 12, 1, -18),
+		Size = UDim2.new(1, -24, 0, 7),
 		ClipsDescendants = true,
 		ZIndex = 2,
 	})
-	V.Util.Corner(track, 3)
+	V.Util.Corner(track, 4)
 	V.BindTheme(track, "BackgroundColor3", "InputBg")
 	track.Parent = row.Frame
 
@@ -5855,7 +6083,7 @@ V.Elements.Progress = function(container, first, second)
 		Size = UDim2.fromScale(0, 1),
 		ZIndex = 3,
 	})
-	V.Util.Corner(fill, 3)
+	V.Util.Corner(fill, 4)
 	V.BindTheme(fill, "BackgroundColor3", "Accent")
 	fill.Parent = track
 	-- White-to-grey sheen: it multiplies the themed accent, so the fill keeps
@@ -6086,7 +6314,7 @@ V.Elements.Toggle = function(container, first, second, third)
 		Type = "Toggle",
 		Title = element.Title,
 		Desc = element.Desc,
-		ControlWidth = 52,
+		ControlWidth = 58,
 		Height = options.Height,
 	})
 
@@ -6096,10 +6324,10 @@ V.Elements.Toggle = function(container, first, second, third)
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -6, 0.5, 0),
-		Size = UDim2.fromOffset(42, 22),
+		Size = UDim2.fromOffset(48, 26),
 		ZIndex = 2,
 	})
-	V.Util.Corner(switch, 11)
+	V.Util.Corner(switch, 13)
 	switch.Parent = row.Frame
 
 	local switchStroke = V.Util.Stroke(switch, V.Theme.Colors.Outline, 1, 0.2)
@@ -6110,10 +6338,10 @@ V.Elements.Toggle = function(container, first, second, third)
 		BackgroundColor3 = V.Theme.Colors.Muted,
 		BorderSizePixel = 0,
 		Position = UDim2.fromOffset(2, 2),
-		Size = UDim2.fromOffset(18, 18),
+		Size = UDim2.fromOffset(22, 22),
 		ZIndex = 3,
 	})
-	V.Util.Corner(knob, 9)
+	V.Util.Corner(knob, 11)
 	knob.Parent = switch
 
 	-- A soft accent glow behind the switch when enabled.
@@ -6127,7 +6355,7 @@ V.Elements.Toggle = function(container, first, second, third)
 		Size = UDim2.new(1, 8, 1, 8),
 		ZIndex = 1,
 	})
-	V.Util.Corner(glow, 12)
+	V.Util.Corner(glow, 14)
 	V.BindTheme(glow, "BackgroundColor3", "Accent")
 	glow.Parent = switch
 
@@ -6145,7 +6373,7 @@ V.Elements.Toggle = function(container, first, second, third)
 		-- Back easing gives the knob a small overshoot, so the switch feels
 		-- physical instead of sliding on rails.
 		V.Motion.To(knob, {
-			Position = UDim2.new(0, value and 22 or 2, 0, 2),
+			Position = UDim2.new(0, value and 24 or 2, 0, 2),
 			BackgroundColor3 = value and V.AccentText() or V.Theme.Colors.Muted,
 		}, 0.24, V.Motion.Pop)
 		V.Motion.To(glow, {
@@ -6315,7 +6543,7 @@ V.Elements.Slider = function(container, first, second, third, fourth, fifth)
 		NoFlag = options.NoFlag,
 	})
 
-	local controlWidth = 180
+	local controlWidth = 210
 	local row = V.CreateRow(element.Container, {
 		Type = "Slider",
 		Title = element.Title,
@@ -6331,9 +6559,9 @@ V.Elements.Slider = function(container, first, second, third, fourth, fifth)
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, 0, 0.5, 0),
-		Size = UDim2.fromOffset(52, 24),
+		Size = UDim2.fromOffset(58, 28),
 		Font = V.FontMono,
-		TextSize = 12,
+		TextSize = 13,
 		TextColor3 = V.Theme.Colors.Text,
 		Text = "",
 		PlaceholderText = "0",
@@ -6350,19 +6578,19 @@ V.Elements.Slider = function(container, first, second, third, fourth, fifth)
 	local valueStroke = V.Util.Stroke(valueBox, V.Theme.Colors.Outline, 1, 0.4)
 	V.BindTheme(valueStroke, "Color", "Outline")
 
-	local trackWidth = controlWidth - 60
+	local trackWidth = controlWidth - 68
 	local track = V.Util.New("Frame", {
 		Name = "Track",
 		BackgroundColor3 = V.Theme.Colors.InputBg,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 2, 0.5, 0),
-		Size = UDim2.fromOffset(trackWidth, 5),
+		Size = UDim2.fromOffset(trackWidth, 7),
 		ClipsDescendants = false,
 		ZIndex = 2,
 		Active = true,
 	})
-	V.Util.Corner(track, 3)
+	V.Util.Corner(track, 4)
 	V.BindTheme(track, "BackgroundColor3", "InputBg")
 	track.Parent = row.Control
 
@@ -6376,7 +6604,7 @@ V.Elements.Slider = function(container, first, second, third, fourth, fifth)
 		Size = UDim2.fromScale(0, 1),
 		ZIndex = 3,
 	})
-	V.Util.Corner(fill, 3)
+	V.Util.Corner(fill, 4)
 	V.BindTheme(fill, "BackgroundColor3", "Accent")
 	fill.Parent = track
 	-- White-to-grey sheen: it multiplies the themed accent, so the fill keeps
@@ -6393,10 +6621,10 @@ V.Elements.Slider = function(container, first, second, third, fourth, fifth)
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0, 0.5),
-		Size = UDim2.fromOffset(11, 11),
+		Size = UDim2.fromOffset(14, 14),
 		ZIndex = 4,
 	})
-	V.Util.Corner(knob, 6)
+	V.Util.Corner(knob, 7)
 	V.BindTheme(knob, "BackgroundColor3", "Accent")
 	knob.Parent = track
 
@@ -6406,12 +6634,28 @@ V.Elements.Slider = function(container, first, second, third, fourth, fifth)
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(4, 4),
+		Size = UDim2.fromOffset(5, 5),
 		ZIndex = 4,
 	})
 	V.Util.Corner(knobInner, 3)
 	V.BindTheme(knobInner, "BackgroundColor3", "Background")
 	knobInner.Parent = knob
+
+	-- Soft accent halo behind the knob: invisible at rest, warming up on hover
+	-- and blooming while the slider is held.
+	local halo = V.Util.New("Frame", {
+		Name = "Halo",
+		BackgroundColor3 = V.Theme.Colors.Accent,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(28, 28),
+		ZIndex = 3,
+	})
+	V.Util.Corner(halo, 14)
+	V.BindTheme(halo, "BackgroundColor3", "Accent")
+	halo.Parent = knob
 
 	element.RowFrame = row.Frame
 	element.Value = options.Default
@@ -6528,7 +6772,8 @@ V.Elements.Slider = function(container, first, second, third, fourth, fifth)
 		if input.UserInputType == Enum.UserInputType.MouseButton1
 			or input.UserInputType == Enum.UserInputType.Touch then
 			dragging = true
-			V.Motion.To(knob, { Size = UDim2.fromOffset(14, 14) }, 0.14, V.Motion.Pop)
+			V.Motion.To(knob, { Size = UDim2.fromOffset(17, 17) }, 0.14, V.Motion.Pop)
+			V.Motion.To(halo, { BackgroundTransparency = 0.62 }, 0.16)
 			element:Set(valueFromMouse(), false)
 		end
 	end)
@@ -6546,18 +6791,21 @@ V.Elements.Slider = function(container, first, second, third, fourth, fifth)
 			or input.UserInputType == Enum.UserInputType.Touch then
 			if dragging then
 				dragging = false
-				V.Motion.To(knob, { Size = UDim2.fromOffset(11, 11) }, 0.16)
+				V.Motion.To(knob, { Size = UDim2.fromOffset(14, 14) }, 0.16)
+				V.Motion.To(halo, { BackgroundTransparency = 1 }, 0.22)
 				element:Set(element.Value, false)
 			end
 		end
 	end)
 
 	V.Connect(track.MouseEnter, function()
-		V.Motion.To(knob, { Size = UDim2.fromOffset(13, 13) }, 0.18, V.Motion.Pop)
+		V.Motion.To(knob, { Size = UDim2.fromOffset(16, 16) }, 0.18, V.Motion.Pop)
+		V.Motion.To(halo, { BackgroundTransparency = 0.82 }, 0.2)
 	end)
 	V.Connect(track.MouseLeave, function()
 		if not dragging then
-			V.Motion.To(knob, { Size = UDim2.fromOffset(11, 11) }, 0.16)
+			V.Motion.To(knob, { Size = UDim2.fromOffset(14, 14) }, 0.16)
+			V.Motion.To(halo, { BackgroundTransparency = 1 }, 0.2)
 		end
 	end)
 
@@ -6816,7 +7064,7 @@ V.Elements.Dropdown = function(container, first, second, third, fourth)
 		Type = "Dropdown",
 		Title = element.Title,
 		Desc = element.Desc,
-		ControlWidth = 168,
+		ControlWidth = 190,
 		Height = options.Height,
 	})
 
@@ -6826,9 +7074,9 @@ V.Elements.Dropdown = function(container, first, second, third, fourth)
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -4, 0.5, 0),
-		Size = UDim2.fromOffset(156, 26),
+		Size = UDim2.fromOffset(176, 32),
 		Font = V.Font,
-		TextSize = 11,
+		TextSize = 12,
 		TextColor3 = V.Theme.Colors.Text,
 		Text = "",
 		AutoButtonColor = false,
@@ -6844,10 +7092,10 @@ V.Elements.Dropdown = function(container, first, second, third, fourth)
 	local textLabel = V.Util.New("TextLabel", {
 		Name = "Value",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(9, 0),
-		Size = UDim2.new(1, -26, 1, 0),
+		Position = UDim2.fromOffset(10, 0),
+		Size = UDim2.new(1, -30, 1, 0),
 		Font = V.Font,
-		TextSize = 12,
+		TextSize = 13,
 		TextColor3 = V.Theme.Colors.Text,
 		Text = "",
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -6861,10 +7109,10 @@ V.Elements.Dropdown = function(container, first, second, third, fourth)
 		Name = "Chevron",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -7, 0.5, 0),
-		Size = UDim2.fromOffset(12, 12),
+		Position = UDim2.new(1, -8, 0.5, 0),
+		Size = UDim2.fromOffset(14, 14),
 		Font = V.FontMedium,
-		TextSize = 11,
+		TextSize = 12,
 		TextColor3 = V.Theme.Colors.Muted,
 		Text = "▾",
 		ZIndex = 3,
@@ -7106,11 +7354,11 @@ V.Elements.Dropdown = function(container, first, second, third, fourth)
 	buildPopup = function()
 		local optionCount = #element.OptionList
 		local searchEnabled = options.Search ~= false and optionCount > 7
-		local maxList = options.MaxHeight or 190
-		local listHeight = V.Util.Clamp(optionCount * 26, 26, maxList)
-		local actionsHeight = element.Multi and 26 or 0
-		local searchHeight = searchEnabled and 30 or 0
-		local width = options.Width or 210
+		local maxList = options.MaxHeight or 210
+		local listHeight = V.Util.Clamp(optionCount * 30, 30, maxList)
+		local actionsHeight = element.Multi and 30 or 0
+		local searchHeight = searchEnabled and 34 or 0
+		local width = options.Width or 240
 		local height = 12 + searchHeight + listHeight + actionsHeight
 
 		local popup, entry = V.CreatePopup(container.Window, button, Vector2.new(width, height), {
@@ -7133,9 +7381,9 @@ V.Elements.Dropdown = function(container, first, second, third, fourth)
 				BackgroundColor3 = V.Theme.Colors.InputBg,
 				BorderSizePixel = 0,
 				Position = UDim2.fromOffset(6, y),
-				Size = UDim2.new(1, -12, 0, 24),
+				Size = UDim2.new(1, -12, 0, 28),
 				Font = V.Font,
-				TextSize = 11,
+				TextSize = 12,
 				TextColor3 = V.Theme.Colors.Text,
 				PlaceholderText = "Search…",
 				PlaceholderColor3 = V.Theme.Colors.Dim,
@@ -7150,7 +7398,7 @@ V.Elements.Dropdown = function(container, first, second, third, fourth)
 			V.BindTheme(searchBox, "TextColor3", "Text")
 			V.BindTheme(searchBox, "PlaceholderColor3", "Dim")
 			searchBox.Parent = popup
-			y = y + 30
+			y = y + 34
 		end
 
 		local list = V.Util.New("ScrollingFrame", {
@@ -7187,9 +7435,9 @@ V.Elements.Dropdown = function(container, first, second, third, fourth)
 			local emptyLabel = V.Util.New("TextLabel", {
 				Name = "Empty",
 				BackgroundTransparency = 1,
-				Size = UDim2.new(1, 0, 0, 40),
-				Font = V.Font,
-				TextSize = 11,
+										Size = UDim2.new(1, 0, 0, 44),
+						Font = V.Font,
+						TextSize = 12,
 				TextColor3 = V.Theme.Colors.Dim,
 				Text = "No options",
 				TextXAlignment = Enum.TextXAlignment.Center,
@@ -7209,10 +7457,10 @@ V.Elements.Dropdown = function(container, first, second, third, fourth)
 						Name = "Option" .. index,
 						BackgroundColor3 = V.Theme.Colors.Accent,
 						BackgroundTransparency = 1,
-						Size = UDim2.new(1, 0, 0, 25),
+						Size = UDim2.new(1, 0, 0, 29),
 						LayoutOrder = shown,
 						Font = V.Font,
-						TextSize = 11,
+						TextSize = 13,
 						TextColor3 = option.Disabled and V.Theme.Colors.Dim or V.Theme.Colors.Text,
 						Text = "",
 						AutoButtonColor = false,
@@ -7222,7 +7470,7 @@ V.Elements.Dropdown = function(container, first, second, third, fourth)
 					optionButton.Parent = listContent
 
 					if option.Icon then
-						local icon = V.MakeIcon(option.Icon, 13, optionButton)
+						local icon = V.MakeIcon(option.Icon, 15, optionButton)
 						if icon then
 							icon.AnchorPoint = Vector2.new(0, 0.5)
 							icon.Position = UDim2.new(0, 8, 0.5, 0)
@@ -7232,10 +7480,10 @@ V.Elements.Dropdown = function(container, first, second, third, fourth)
 					local label = V.Util.New("TextLabel", {
 						Name = "Label",
 						BackgroundTransparency = 1,
-						Position = UDim2.fromOffset(option.Icon and 26 or 8, 0),
-						Size = UDim2.new(1, option.Icon and -40 or -28, 1, 0),
+						Position = UDim2.fromOffset(option.Icon and 28 or 10, 0),
+						Size = UDim2.new(1, option.Icon and -44 or -32, 1, 0),
 						Font = V.Font,
-						TextSize = 11,
+						TextSize = 13,
 						TextColor3 = option.Disabled and V.Theme.Colors.Dim or V.Theme.Colors.Text,
 						Text = tostring(option.Label),
 						TextXAlignment = Enum.TextXAlignment.Left,
@@ -7250,9 +7498,9 @@ V.Elements.Dropdown = function(container, first, second, third, fourth)
 						BackgroundTransparency = 1,
 						AnchorPoint = Vector2.new(1, 0.5),
 						Position = UDim2.new(1, -8, 0.5, 0),
-						Size = UDim2.fromOffset(14, 14),
+						Size = UDim2.fromOffset(16, 16),
 						Font = V.FontBold,
-						TextSize = 11,
+						TextSize = 13,
 						TextColor3 = V.Theme.Colors.Accent,
 						Text = "✔",
 						Visible = selectedMap[index] == true,
@@ -7494,7 +7742,7 @@ V.Elements.Input = function(container, first, second, third, fourth)
 		NoFlag = options.NoFlag,
 	})
 
-	local controlWidth = options.Width or 168
+	local controlWidth = options.Width or 190
 	local row = V.CreateRow(element.Container, {
 		Type = "Input",
 		Title = element.Title,
@@ -7509,9 +7757,9 @@ V.Elements.Input = function(container, first, second, third, fourth)
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -4, 0.5, 0),
-		Size = UDim2.fromOffset(controlWidth - 12, 26),
+		Size = UDim2.fromOffset(controlWidth - 12, 32),
 		Font = V.Font,
-		TextSize = 11,
+		TextSize = 13,
 		TextColor3 = V.Theme.Colors.Text,
 		PlaceholderText = options.Placeholder or "Type here…",
 		PlaceholderColor3 = V.Theme.Colors.Dim,
@@ -7521,7 +7769,7 @@ V.Elements.Input = function(container, first, second, third, fourth)
 		ZIndex = 3,
 	})
 	V.Util.Corner(box, 6)
-	V.Util.Pad(box, 0, { Left = 8, Right = 8, Top = 0, Bottom = 0 })
+	V.Util.Pad(box, 0, { Left = 10, Right = 10, Top = 0, Bottom = 0 })
 	V.BindTheme(box, "BackgroundColor3", "InputBg")
 	V.BindTheme(box, "TextColor3", "Text")
 	V.BindTheme(box, "PlaceholderColor3", "Dim")
@@ -7826,7 +8074,7 @@ V.Elements.Keybind = function(container, first, second, third, fourth)
 			Type = "Keybind",
 			Title = element.Title,
 			Desc = element.Desc,
-			ControlWidth = 110,
+			ControlWidth = 132,
 			Height = options.Height,
 		})
 		element.RowFrame = row.Frame
@@ -7837,10 +8085,10 @@ V.Elements.Keybind = function(container, first, second, third, fourth)
 			BackgroundTransparency = 0.35,
 			BorderSizePixel = 0,
 			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -62, 0.5, 0),
-			Size = UDim2.fromOffset(42, 22),
+			Position = UDim2.new(1, -72, 0.5, 0),
+			Size = UDim2.fromOffset(48, 26),
 			Font = V.FontBold,
-			TextSize = 8,
+			TextSize = 10,
 			TextColor3 = V.Theme.Colors.Muted,
 			Text = "TOGGLE",
 			AutoButtonColor = false,
@@ -7858,9 +8106,9 @@ V.Elements.Keybind = function(container, first, second, third, fourth)
 			BorderSizePixel = 0,
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, -4, 0.5, 0),
-			Size = UDim2.fromOffset(53, 24),
+			Size = UDim2.fromOffset(60, 28),
 			Font = V.FontMono,
-			TextSize = 10,
+			TextSize = 11,
 			TextColor3 = V.Theme.Colors.Text,
 			Text = "None",
 			AutoButtonColor = false,
@@ -8021,7 +8269,7 @@ V.Elements.Keybind = function(container, first, second, third, fourth)
 	end
 
 	function element:ShowModeMenu()
-		local popup, entry = V.CreatePopup(container.Window, modeChip, Vector2.new(120, 3 * 26 + 12), {})
+		local popup, entry = V.CreatePopup(container.Window, modeChip, Vector2.new(140, 3 * 30 + 12), {})
 		if not popup then
 			return
 		end
@@ -8030,10 +8278,10 @@ V.Elements.Keybind = function(container, first, second, third, fourth)
 				Name = mode,
 				BackgroundColor3 = V.Theme.Colors.Accent,
 				BackgroundTransparency = element.Mode == mode and 0.72 or 1,
-				Position = UDim2.fromOffset(6, 6 + (index - 1) * 26),
-				Size = UDim2.new(1, -12, 0, 24),
+				Position = UDim2.fromOffset(6, 6 + (index - 1) * 30),
+				Size = UDim2.new(1, -12, 0, 28),
 				Font = V.Font,
-				TextSize = 11,
+				TextSize = 12,
 				TextColor3 = V.Theme.Colors.Text,
 				Text = mode,
 				TextXAlignment = Enum.TextXAlignment.Left,
@@ -8255,7 +8503,7 @@ V.Elements.ColorPicker = function(container, first, second, third, fourth)
 		Type = "ColorPicker",
 		Title = element.Title,
 		Desc = element.Desc,
-		ControlWidth = 62,
+		ControlWidth = 70,
 		Height = options.Height,
 	})
 
@@ -8265,7 +8513,7 @@ V.Elements.ColorPicker = function(container, first, second, third, fourth)
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -6, 0.5, 0),
-		Size = UDim2.fromOffset(44, 22),
+		Size = UDim2.fromOffset(50, 28),
 		Text = "",
 		AutoButtonColor = false,
 		ZIndex = 3,
@@ -8283,7 +8531,7 @@ V.Elements.ColorPicker = function(container, first, second, third, fourth)
 		BackgroundTransparency = 0.86,
 		BorderSizePixel = 0,
 		Position = UDim2.fromOffset(2, 2),
-		Size = UDim2.new(1, -4, 0, 7),
+		Size = UDim2.new(1, -4, 0, 9),
 		ZIndex = 3,
 	})
 	V.Util.Corner(sheen, 4)
@@ -8546,7 +8794,7 @@ V.Elements.ColorPicker = function(container, first, second, third, fourth)
 				Position = UDim2.fromOffset(width - 60, alphaY - 1),
 				Size = UDim2.fromOffset(54, 14),
 				Font = V.FontMedium,
-				TextSize = 9,
+				TextSize = 10,
 				TextColor3 = V.Theme.Colors.Muted,
 				Text = "ALPHA",
 				TextXAlignment = Enum.TextXAlignment.Right,
@@ -8563,9 +8811,9 @@ V.Elements.ColorPicker = function(container, first, second, third, fourth)
 			BackgroundColor3 = V.Theme.Colors.InputBg,
 			BorderSizePixel = 0,
 			Position = UDim2.fromOffset(6, hexY),
-			Size = UDim2.fromOffset(96, 24),
+			Size = UDim2.fromOffset(96, 26),
 			Font = V.FontMono,
-			TextSize = 10,
+			TextSize = 11,
 			TextColor3 = V.Theme.Colors.Text,
 			Text = V.Util.ToHex(element.Color),
 			ClearTextOnFocus = false,
@@ -8585,9 +8833,9 @@ V.Elements.ColorPicker = function(container, first, second, third, fourth)
 				BackgroundColor3 = V.Theme.Colors.InputBg,
 				BorderSizePixel = 0,
 				Position = UDim2.fromOffset(106, hexY),
-				Size = UDim2.fromOffset(58, 24),
+				Size = UDim2.fromOffset(58, 26),
 				Font = V.FontMono,
-				TextSize = 10,
+				TextSize = 11,
 				TextColor3 = V.Theme.Colors.Text,
 				Text = tostring(math.floor(element.Alpha * 100 + 0.5)) .. "%",
 				ClearTextOnFocus = false,
@@ -8606,9 +8854,9 @@ V.Elements.ColorPicker = function(container, first, second, third, fourth)
 			BackgroundTransparency = 0.3,
 			BorderSizePixel = 0,
 			Position = UDim2.fromOffset(width - 58, hexY),
-			Size = UDim2.fromOffset(52, 24),
+			Size = UDim2.fromOffset(52, 26),
 			Font = V.FontMedium,
-			TextSize = 9,
+			TextSize = 10,
 			TextColor3 = V.Theme.Colors.Muted,
 			Text = "COPY",
 			AutoButtonColor = false,
@@ -8910,9 +9158,9 @@ V.Elements.PlayerList = function(container, first, second)
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -12, 0.5, 0),
-		Size = UDim2.fromOffset(90, 14),
+		Size = UDim2.fromOffset(96, 14),
 		Font = V.Font,
-		TextSize = 10,
+		TextSize = 11,
 		TextColor3 = V.Theme.Colors.Dim,
 		Text = "",
 		TextXAlignment = Enum.TextXAlignment.Right,
@@ -8928,9 +9176,9 @@ V.Elements.PlayerList = function(container, first, second)
 			BorderSizePixel = 0,
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, -70, 0.5, 0),
-			Size = UDim2.fromOffset(110, 22),
+			Size = UDim2.fromOffset(124, 26),
 			Font = V.Font,
-			TextSize = 10,
+			TextSize = 11,
 			TextColor3 = V.Theme.Colors.Text,
 			PlaceholderText = "Filter…",
 			PlaceholderColor3 = V.Theme.Colors.Dim,
@@ -9010,7 +9258,7 @@ V.Elements.PlayerList = function(container, first, second)
 			Name = "Player_" .. player.Name,
 			BackgroundColor3 = V.Theme.Colors.PanelAlt,
 			BackgroundTransparency = 1,
-			Size = UDim2.new(1, 0, 0, 34),
+			Size = UDim2.new(1, 0, 0, 40),
 			Text = "",
 			AutoButtonColor = false,
 			LayoutOrder = order,
@@ -9023,22 +9271,22 @@ V.Elements.PlayerList = function(container, first, second)
 			Name = "Avatar",
 			BackgroundColor3 = V.Theme.Colors.Hover,
 			BorderSizePixel = 0,
-			Position = UDim2.fromOffset(6, 6),
-			Size = UDim2.fromOffset(22, 22),
+			Position = UDim2.fromOffset(6, 7),
+			Size = UDim2.fromOffset(26, 26),
 			Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(player.UserId) .. "&w=48&h=48",
 			ScaleType = Enum.ScaleType.Crop,
 			ZIndex = 3,
 		})
-		V.Util.Corner(avatar, 11)
+		V.Util.Corner(avatar, 13)
 		avatar.Parent = row
 
 		local nameLabel = V.Util.New("TextLabel", {
 			Name = "Name",
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(34, 3),
-			Size = UDim2.new(1, -110, 0, 14),
+			Position = UDim2.fromOffset(40, 4),
+			Size = UDim2.new(1, -122, 0, 16),
 			Font = V.FontMedium,
-			TextSize = 11,
+			TextSize = 13,
 			TextColor3 = V.Theme.Colors.Text,
 			Text = tostring(name),
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -9051,10 +9299,10 @@ V.Elements.PlayerList = function(container, first, second)
 		local username = V.Util.New("TextLabel", {
 			Name = "Username",
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(34, 16),
-			Size = UDim2.new(1, -110, 0, 12),
+			Position = UDim2.fromOffset(40, 20),
+			Size = UDim2.new(1, -122, 0, 14),
 			Font = V.Font,
-			TextSize = 9,
+			TextSize = 11,
 			TextColor3 = V.Theme.Colors.Dim,
 			Text = "@" .. tostring(player.Name),
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -9070,7 +9318,7 @@ V.Elements.PlayerList = function(container, first, second)
 			BorderSizePixel = 0,
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, -8, 0.5, 0),
-			Size = UDim2.fromOffset(58, 3),
+			Size = UDim2.fromOffset(66, 4),
 			ZIndex = 3,
 		})
 		V.Util.Corner(health, 2)
@@ -9191,9 +9439,9 @@ V.Elements.PlayerList = function(container, first, second)
 			local empty = V.Util.New("TextLabel", {
 				Name = "Empty",
 				BackgroundTransparency = 1,
-				Size = UDim2.new(1, 0, 0, 34),
+				Size = UDim2.new(1, 0, 0, 40),
 				Font = V.Font,
-				TextSize = 11,
+				TextSize = 12,
 				TextColor3 = V.Theme.Colors.Dim,
 				Text = filter and "No players match" or "No players",
 				TextXAlignment = Enum.TextXAlignment.Center,
@@ -9203,7 +9451,7 @@ V.Elements.PlayerList = function(container, first, second)
 			empty.Parent = content
 		end
 
-		list.CanvasSize = UDim2.new(0, 0, 0, math.max(listHeight, #filtered * 35 + 6))
+		list.CanvasSize = UDim2.new(0, 0, 0, math.max(listHeight, #filtered * 41 + 6))
 		updateHealth()
 		element.Value = filtered
 		return element
@@ -9378,18 +9626,22 @@ function V.Notify(first, second, third)
 		local titleText = tostring(descriptor.Title)
 		local contentText = tostring(descriptor.Content)
 
+		-- Clamped to the scaled viewport so the card cannot hang off a phone.
+		local viewport = (V.Camera and V.Camera.ViewportSize) or Vector2.new(1280, 720)
+		local uiScale = V.State.Scale or 1
+		local cardWidth = math.floor(math.min(340, math.max(220, viewport.X / uiScale - 48)))
 		local contentHeight = 0
 		if contentText ~= "" then
-			contentHeight = V.Util.TextHeight(V.Font, 11, contentText, 238)
+			contentHeight = V.Util.TextHeight(V.Font, 12, contentText, cardWidth - 72)
 		end
-		local height = 40 + (contentText ~= "" and contentHeight + 4 or 6)
+		local height = 44 + (contentText ~= "" and contentHeight + 4 or 8)
 
 		local frame = canvasGroup()
 		frame.Name = "Notification"
 		frame.BackgroundColor3 = V.Theme.Colors.Panel
 		frame.BackgroundTransparency = 0.02
 		frame.BorderSizePixel = 0
-		frame.Size = UDim2.fromOffset(300, math.floor(height))
+		frame.Size = UDim2.fromOffset(cardWidth, math.floor(height))
 		frame.AutomaticSize = Enum.AutomaticSize.None
 		frame.Active = true
 		frame.ZIndex = 401
@@ -9404,7 +9656,7 @@ function V.Notify(first, second, third)
 			Name = "NotificationHolder",
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
-			Size = UDim2.fromOffset(300, math.floor(height)),
+			Size = UDim2.fromOffset(cardWidth, math.floor(height)),
 			LayoutOrder = -V.NotificationCounter,
 		})
 		holder.Parent = layer
@@ -9432,11 +9684,11 @@ function V.Notify(first, second, third)
 			BackgroundColor3 = accentColor,
 			BackgroundTransparency = 0.84,
 			BorderSizePixel = 0,
-			Position = UDim2.fromOffset(12, 12),
-			Size = UDim2.fromOffset(22, 22),
+			Position = UDim2.fromOffset(13, 13),
+			Size = UDim2.fromOffset(24, 24),
 			ZIndex = 402,
 		})
-		V.Util.Corner(icon, 11)
+		V.Util.Corner(icon, 12)
 		icon.Parent = frame
 
 		local iconGlyph = V.Util.New("TextLabel", {
@@ -9444,7 +9696,7 @@ function V.Notify(first, second, third)
 			BackgroundTransparency = 1,
 			Size = UDim2.fromScale(1, 1),
 			Font = V.FontBold,
-			TextSize = 11,
+			TextSize = 12,
 			TextColor3 = accentColor,
 			Text = descriptor.Icon and V.Glyph(descriptor.Icon, glyph) or glyph,
 			ZIndex = 403,
@@ -9454,10 +9706,10 @@ function V.Notify(first, second, third)
 		local title = V.Util.New("TextLabel", {
 			Name = "Title",
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(42, 10),
-			Size = UDim2.new(1, -62, 0, 16),
+			Position = UDim2.fromOffset(46, 11),
+			Size = UDim2.new(1, -68, 0, 18),
 			Font = V.FontBold,
-			TextSize = 12,
+			TextSize = 13,
 			TextColor3 = V.Theme.Colors.Text,
 			Text = titleText,
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -9471,10 +9723,10 @@ function V.Notify(first, second, third)
 			local content = V.Util.New("TextLabel", {
 				Name = "Content",
 				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(42, 26),
-				Size = UDim2.new(1, -54, 0, contentHeight),
+				Position = UDim2.fromOffset(46, 30),
+				Size = UDim2.new(1, -60, 0, contentHeight),
 				Font = V.Font,
-				TextSize = 11,
+				TextSize = 12,
 				TextColor3 = V.Theme.Colors.Muted,
 				Text = contentText,
 				TextXAlignment = Enum.TextXAlignment.Left,
@@ -9490,10 +9742,10 @@ function V.Notify(first, second, third)
 			Name = "Close",
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -8, 0, 9),
-			Size = UDim2.fromOffset(16, 16),
+			Position = UDim2.new(1, -9, 0, 10),
+			Size = UDim2.fromOffset(18, 18),
 			Font = V.FontMedium,
-			TextSize = 11,
+			TextSize = 12,
 			TextColor3 = V.Theme.Colors.Dim,
 			Text = "✖",
 			AutoButtonColor = false,
@@ -9678,7 +9930,7 @@ local function buildTooltip()
 		Position = UDim2.fromOffset(8, 6),
 		Size = UDim2.new(1, -16, 1, -12),
 		Font = V.Font,
-		TextSize = 11,
+		TextSize = 12,
 		TextColor3 = V.Theme.Colors.Text,
 		Text = "",
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -9698,8 +9950,8 @@ function V.ShowTooltip(text, owner)
 	if not frame then
 		return
 	end
-	local width = math.min(260, math.max(60, V.Util.TextWidth(V.Font, 11, text) + 18))
-	local height = V.Util.TextHeight(V.Font, 11, text, width - 16) + 12
+	local width = math.min(290, math.max(70, V.Util.TextWidth(V.Font, 12, text) + 20))
+	local height = V.Util.TextHeight(V.Font, 12, text, width - 18) + 14
 	tooltipLabel.Text = tostring(text)
 	frame.Size = UDim2.fromOffset(math.floor(width), math.floor(height))
 	frame.Visible = true
@@ -9825,6 +10077,12 @@ function V.CreateDialog(first, second)
 	})
 	overlay.Parent = V.Layers.Overlays
 
+	-- A fixed 380 px card would hang off both sides of a phone. The width is
+	-- clamped against the scaled viewport instead.
+	local viewport = (V.Camera and V.Camera.ViewportSize) or Vector2.new(1280, 720)
+	local uiScale = V.State.Scale or 1
+	local dialogWidth = math.floor(math.min(380, math.max(260, viewport.X / uiScale - 48)))
+
 	local card = V.Util.New("Frame", {
 		Name = "Dialog",
 		Active = true,
@@ -9832,14 +10090,14 @@ function V.CreateDialog(first, second)
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(340, 10),
+		Size = UDim2.fromOffset(dialogWidth, 10),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		ZIndex = 801,
 	})
-	V.Util.Corner(card, 10)
+	V.Util.Corner(card, 12)
 	V.BindTheme(card, "BackgroundColor3", "Panel")
 	V.Util.Stroke(card, V.Theme.Colors.Outline, 1, 0.1)
-	V.Util.Pad(card, 18)
+	V.Util.Pad(card, 20)
 	card.Parent = overlay
 
 	local scale = V.Util.New("UIScale", { Scale = 0.9 })
@@ -9850,9 +10108,9 @@ function V.CreateDialog(first, second)
 	local title = V.Util.New("TextLabel", {
 		Name = "Title",
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 18),
+		Size = UDim2.new(1, 0, 0, 20),
 		Font = V.FontBold,
-		TextSize = 14,
+		TextSize = 15,
 		TextColor3 = V.Theme.Colors.Text,
 		Text = tostring(options.Title or "Confirm"),
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -9861,16 +10119,16 @@ function V.CreateDialog(first, second)
 	title.Parent = card
 
 	local contentText = tostring(options.Content or options.Description or "")
-	local contentHeight = contentText ~= "" and V.Util.TextHeight(V.Font, 11, contentText, 304) or 0
+	local contentHeight = contentText ~= "" and V.Util.TextHeight(V.Font, 12, contentText, dialogWidth - 40) or 0
 
 	if contentText ~= "" then
 		local content = V.Util.New("TextLabel", {
 			Name = "Content",
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(0, 24),
+			Position = UDim2.fromOffset(0, 28),
 			Size = UDim2.new(1, 0, 0, contentHeight),
 			Font = V.Font,
-			TextSize = 11,
+			TextSize = 12,
 			TextColor3 = V.Theme.Colors.Muted,
 			Text = contentText,
 			TextWrapped = true,
@@ -9884,8 +10142,8 @@ function V.CreateDialog(first, second)
 	local buttonsRow = V.Util.New("Frame", {
 		Name = "Buttons",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 24 + contentHeight + 14),
-		Size = UDim2.new(1, 0, 0, 30),
+		Position = UDim2.fromOffset(0, 28 + contentHeight + 16),
+		Size = UDim2.new(1, 0, 0, 34),
 	})
 	buttonsRow.Parent = card
 
@@ -9957,16 +10215,16 @@ function V.CreateDialog(first, second)
 			Name = "Button" .. index,
 			BackgroundColor3 = primary and V.Theme.Colors.Accent or V.Theme.Colors.PanelAlt,
 			BorderSizePixel = 0,
-			Size = UDim2.fromOffset(math.max(64, V.Util.TextWidth(V.FontMedium, 11, label) + 24), 28),
+			Size = UDim2.fromOffset(math.max(72, V.Util.TextWidth(V.FontMedium, 12, label) + 28), 32),
 			Font = V.FontMedium,
-			TextSize = 11,
+			TextSize = 12,
 			TextColor3 = primary and V.AccentText() or V.Theme.Colors.Text,
 			Text = label,
 			AutoButtonColor = false,
 			LayoutOrder = index,
 			ZIndex = 802,
 		})
-		V.Util.Corner(action, 6)
+		V.Util.Corner(action, 7)
 		if not primary then
 			V.BindTheme(action, "BackgroundColor3", "PanelAlt")
 			V.BindTheme(action, "TextColor3", "Text")

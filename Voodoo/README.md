@@ -1,10 +1,12 @@
 # Voodoo
 
 A complete, self-contained Roblox interface library in one file. Dark glass
-styling, a sidebar with an accent tab indicator, floating dropdowns, HSV colour
-picker, keybind manager, notifications, dialogs, configurations and a built-in
-settings tab. No external UI dependency, no `loadstring` chain, no Drawing API —
-every pixel is an `Instance.new`. A startup splash hands off to the window
+styling, a roomy sidebar with icon side tabs and an accent rail, floating
+dropdowns, HSV colour picker, keybind manager, notifications, dialogs,
+configurations and a built-in settings tab. No external UI dependency, no
+`loadstring` chain, no Drawing API — every pixel is an `Instance.new`. The whole
+window can be grabbed by any of its chrome, double-clicked to fill the screen,
+and it tilts slightly while carried. A startup splash hands off to the window
 growing in, tab pages crossfade, popups spring, accordions fold and
 notifications slide in, all from one motion table that you can slow down or
 switch off in a single call.
@@ -51,16 +53,16 @@ already-loaded Voodoo before trying its URL.
 ```lua
 local Window = Library:Window({
     Title = "VOODOO",
-    Subtitle = "v1.3.0",
+    Subtitle = "v1.4.0",
     Icon = "rbxassetid://0",          -- optional
     Theme = "Voodoo",                  -- see Library.ThemeOrder
     Accent = Color3.fromRGB(139, 92, 246),
-    Size = UDim2.fromOffset(760, 520),
+    Size = UDim2.fromOffset(800, 540),  -- also the default
     ToggleKey = Enum.KeyCode.RightShift,
     SettingsTab = true,                -- build the ready-made settings tab
     Splash = true,                     -- startup intro (default: on)
-    MinSize = Vector2.new(470, 300),
-    MaxSize = Vector2.new(1400, 1000),
+    MinSize = Vector2.new(600, 420),
+    MaxSize = Vector2.new(1620, 1120),
     User = { Name = "you", Tag = "premium" },
 })
 ```
@@ -73,6 +75,7 @@ The positional form `Library:Window("Title", "Subtitle")` works too.
 | `Window:SelectTab(tabOrIndex)` | switch tabs |
 | `Window:SetVisible(bool)` / `:Toggle()` | show or hide |
 | `Window:Minimize(bool)` | collapse to the title bar |
+| `Window:ToggleMaximize()` / `:Maximize(bool)` | fill the screen, then restore |
 | `Window:SetTitle(title, subtitle)` | update the header/sidebar text |
 | `Window:SetAccent(color)` / `:SetTheme(name)` | change the palette |
 | `Window:Search(text)` | programmatic search |
@@ -116,6 +119,9 @@ Combat:Toggle({ Title = "Aimbot", Default = false, Callback = print })
   a page that accepts every element method.
 * `Section` and tabbox pages expose the same element methods as a tab.
 * Every alias exists: `:AddToggle`, `:CreateToggle`, `:Groupbox`, `:TextBox`, ...
+* Tabs are side tabs: an icon tile, a label that slides on hover, a pressed-in
+  squish and one accent rail that glides between rows. `Height` on a tab is
+  honoured and the rail follows it.
 
 ## Elements
 
@@ -297,7 +303,9 @@ top-right corner, pause their timer on hover and queue beyond five.
 Every transition in the library — the startup splash, window entrance and
 show/hide, tab indicator slides and page crossfades, dropdown and colour popups,
 dialogs, notifications, tooltips, section accordions, toggle knobs, slider
-fills, button ripples — runs through one shared table:
+fills, button ripples, tab hover slides, the lift and tilt while the window is
+carried, the slider halo and the search field's focus glow — runs through one
+shared table:
 
 ```lua
 Library:SetAnimations(false)      -- instant: final values applied immediately
@@ -354,7 +362,11 @@ state, window size and window position (re-clamped to the screen on load).
   Settings tab, so the menu opens on your page, not on Settings.
 * The startup splash can be skipped with a click or any key, and replays from
   Settings → Interface → Replay Intro.
-* Drag the title bar to move the window, drag the ◢ corner to resize.
+* Drag the title bar, logo, sidebar, user card or the empty part of the tab
+  rail to move the window anywhere on screen; a small threshold means a click
+  on a tab still selects it instead of nudging the window. Double-click the
+  title bar to fill the screen and double-click again to restore. Drag the ◢
+  corner to resize.
 * Section headers fold their card with an accordion animation; click the ▾.
 * The sidebar search filters every tab and flagged element; results jump to the
   element and flash it.
