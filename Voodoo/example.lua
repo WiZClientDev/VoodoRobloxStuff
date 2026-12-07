@@ -3,6 +3,9 @@
 	─────────────────────
 	This is a complete demo hub: every element the library ships with is used
 	here once, plus a few working callbacks so you can see the API in context.
+	Image is the one exception — it needs an asset id you own, and a blank
+	rbxassetid://0 just leaves an empty strip, so it is documented in the README
+	rather than parked in the middle of the menu.
 
 	Run this with an executor inside any game: it needs game:HttpGet, which
 	plain Studio does not allow. It downloads the library from the URL below
@@ -20,7 +23,7 @@ local env = (getgenv and getgenv()) or _G
 -- The library build this menu is written against. A cached copy only counts if
 -- it is exactly this version: an older one lacks the current API and would fail
 -- halfway through the build, so it is replaced by the download instead.
-local REQUIRED = "1.1.1"
+local REQUIRED = "1.2.0"
 
 local Library = env.Voodoo
 if Library and Library.Version ~= REQUIRED then
@@ -95,7 +98,7 @@ local Window = Library:Window({
 	Subtitle = "example menu · " .. Library.Version,
 	Theme = "Voodoo",
 	Accent = Color3.fromRGB(139, 92, 246),
-	Size = UDim2.fromOffset(640, 460),
+	Size = UDim2.fromOffset(760, 520),
 	ToggleKey = Enum.KeyCode.RightShift,
 	SettingsTab = true,
 	User = {
@@ -171,10 +174,6 @@ Welcome:Button({
 })
 
 Welcome:Divider()
-Welcome:Space(4)
--- rbxassetid://0 intentionally renders nothing; replace it with your own asset.
-Welcome:Image({ Image = "rbxassetid://0", Height = 84 })
-Welcome:Space(4)
 
 local Demo = Welcome:Tabbox({ Title = "Tabbox" })
 local tabboxOne = Demo:Tab("First")

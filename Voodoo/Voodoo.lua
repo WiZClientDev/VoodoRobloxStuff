@@ -3,7 +3,7 @@
 		V O O D O O   —   a complete, self-contained Roblox UI library
 	═══════════════════════════════════════════════════════════════════════════
 
-	Version : 1.1.1
+	Version : 1.2.0
 	Style   : Voodoo — dark glass, accent tab indicator, dense rows, floating
 	          dropdowns, HSV colour picker, configs, keybind manager.
 	Motion  : one shared clock for window, tab, popup, dialog, notification,
@@ -17,12 +17,12 @@
 
 		local Window = Library:Window({
 			Title = "VOODOO",
-			Subtitle = "v1.1.1 — made by you",
+			Subtitle = "v1.2.0 — made by you",
 			Icon = "rbxassetid://0",
 			ToggleKey = Enum.KeyCode.RightShift,
 			Theme = "Voodoo",                 -- see Library.Themes
 			Accent = Color3.fromRGB(139, 92, 246),
-			Size = UDim2.fromOffset(620, 440),
+			Size = UDim2.fromOffset(720, 480),
 		})
 
 		local Main = Window:Tab({ Title = "Main", Icon = "star" })
@@ -65,8 +65,8 @@
 local V = {}
 
 V.Name = "Voodoo"
-V.Version = "1.1.1"
-V.Build = "2026.12.05"
+V.Version = "1.2.0"
+V.Build = "2026.12.07"
 V.Debug = false
 
 V.Elements = {}        -- element factory functions, filled in by later sections
@@ -1221,26 +1221,26 @@ end
 
 V.Themes = {
 	Voodoo = {
-		Background = Color3.fromHex("#0C0C10"),
-		Sidebar = Color3.fromHex("#0A0A0E"),
-		Panel = Color3.fromHex("#141419"),
-		PanelAlt = Color3.fromHex("#1B1B22"),
-		Hover = Color3.fromHex("#22222B"),
-		Outline = Color3.fromHex("#262630"),
-		Divider = Color3.fromHex("#1D1D25"),
-		Text = Color3.fromHex("#EDEDF2"),
-		Muted = Color3.fromHex("#9B9BAA"),
-		Dim = Color3.fromHex("#6A6A78"),
+		Background = Color3.fromHex("#0D0E14"),
+		Sidebar = Color3.fromHex("#14161D"),
+		Panel = Color3.fromHex("#1A1E27"),
+		PanelAlt = Color3.fromHex("#222632"),
+		Hover = Color3.fromHex("#2C3140"),
+		Outline = Color3.fromHex("#3A4155"),
+		Divider = Color3.fromHex("#262B37"),
+		Text = Color3.fromHex("#F3F4F9"),
+		Muted = Color3.fromHex("#9BA2B4"),
+		Dim = Color3.fromHex("#6C7387"),
 		Accent = Color3.fromHex("#8B5CF6"),
 		Success = Color3.fromHex("#3DDC84"),
 		Warning = Color3.fromHex("#F5B53D"),
 		Danger = Color3.fromHex("#F05252"),
 		Shadow = Color3.fromHex("#000000"),
 		Overlay = Color3.fromHex("#000000"),
-		InputBg = Color3.fromHex("#0F0F14"),
-		Selection = Color3.fromHex("#2A2140"),
-		Scrollbar = Color3.fromHex("#1A1A21"),
-		ScrollbarThumb = Color3.fromHex("#33333F"),
+		InputBg = Color3.fromHex("#141720"),
+		Selection = Color3.fromHex("#32265C"),
+		Scrollbar = Color3.fromHex("#111319"),
+		ScrollbarThumb = Color3.fromHex("#454D64"),
 	},
 	Midnight = {
 		Background = Color3.fromHex("#070B14"),
@@ -2197,11 +2197,12 @@ end
 -- ═══════════════════════════════════════════════════════════════════════════
 
 V.Layout = {
-	SidebarWidth = 178,
-	HeaderHeight = 42,
-	Corner = 10,
-	RowPadding = 10,
-	TabHeight = 32,
+	SidebarWidth = 196,
+	HeaderHeight = 58,
+	Corner = 12,
+	RowPadding = 12,
+	TabHeight = 34,
+	ContentPad = 20,
 }
 
 -- Builds a glyph label or an image label depending on the icon string.
@@ -2260,7 +2261,7 @@ local function normalizeWindowOptions(first, second)
 	options.Theme = options.Theme or V.Theme.Name
 	options.Accent = options.Accent
 	options.Icon = options.Icon or options.Logo
-	options.Size = options.Size or UDim2.fromOffset(620, 440)
+	options.Size = options.Size or UDim2.fromOffset(720, 480)
 	options.MinSize = options.MinSize or Vector2.new(470, 300)
 	options.MaxSize = options.MaxSize or Vector2.new(1400, 1000)
 	options.ToggleKey = options.ToggleKey
@@ -2329,7 +2330,7 @@ local function createTab(window, first, second)
 		AutomaticSize = Enum.AutomaticSize.Y,
 	})
 	content.Parent = page
-	V.Util.Pad(content, 0, { Left = 14, Right = 12, Top = 10, Bottom = 18 })
+	V.Util.Pad(content, 0, { Left = V.Layout.ContentPad, Right = 14, Top = 14, Bottom = 24 })
 	local layout = V.Util.List(content, V.Layout.RowPadding)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 
@@ -2338,39 +2339,121 @@ local function createTab(window, first, second)
 	tab.Layout = layout
 	tab.Window = window
 
+	-- An empty tab used to be a void the size of the window. Give it a quiet
+	-- placeholder that removes itself from the layout once content arrives.
+	local emptyState = V.Util.New("Frame", {
+		Name = "EmptyState",
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 230),
+		LayoutOrder = 0,
+	})
+
+	local emptyIcon = V.Util.New("TextLabel", {
+		Name = "Icon",
+		BackgroundColor3 = V.Theme.Colors.Panel,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 26),
+		Size = UDim2.fromOffset(44, 44),
+		Font = V.FontBold,
+		TextSize = 20,
+		TextColor3 = V.Theme.Colors.Accent,
+		Text = "✦",
+	})
+	V.Util.Corner(emptyIcon, 12)
+	V.BindTheme(emptyIcon, "BackgroundColor3", "Panel")
+	V.BindTheme(emptyIcon, "TextColor3", "Accent")
+	emptyIcon.Parent = emptyState
+
+	local emptyTitle = V.Util.New("TextLabel", {
+		Name = "Title",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 84),
+		Size = UDim2.new(1, -40, 0, 18),
+		Font = V.FontBold,
+		TextSize = 14,
+		TextColor3 = V.Theme.Colors.Muted,
+		Text = "Nothing here yet",
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	V.BindTheme(emptyTitle, "TextColor3", "Muted")
+	emptyTitle.Parent = emptyState
+
+	local emptyHint = V.Util.New("TextLabel", {
+		Name = "Hint",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 106),
+		Size = UDim2.new(1, -60, 0, 16),
+		Font = V.Font,
+		TextSize = 11,
+		TextColor3 = V.Theme.Colors.Dim,
+		Text = "Add content with Tab:Section({ Title = \"Combat\" })",
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	V.BindTheme(emptyHint, "TextColor3", "Dim")
+	emptyHint.Parent = emptyState
+
+	emptyState.Parent = content
+
+	local function refreshEmptyState()
+		local filled = false
+		for _, child in ipairs(content:GetChildren()) do
+			if child ~= emptyState
+				and not V.Util.IsA(child, "UIListLayout")
+				and not V.Util.IsA(child, "UIPadding") then
+				filled = true
+				break
+			end
+		end
+		-- Sized to zero while hidden: a populated tab must not depend on the
+		-- engine ignoring an invisible child for its scroll height.
+		if filled then
+			emptyState.Size = UDim2.new(1, 0, 0, 0)
+			emptyState.Visible = false
+		else
+			emptyState.Size = UDim2.new(1, 0, 0, 230)
+			emptyState.Visible = true
+		end
+	end
+
 	V.Connect(layout:GetPropertyChangedSignal("AbsoluteContentSize"), function()
 		page.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 34)
+		refreshEmptyState()
 	end)
+	task.defer(refreshEmptyState)
 
 	-- The tab button in the sidebar.
 	local button = V.Util.New("Frame", {
 		Name = "Tab_" .. options.Title,
-		BackgroundColor3 = V.Theme.Colors.PanelAlt,
+		BackgroundColor3 = V.Theme.Colors.Selection,
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, V.Layout.TabHeight),
 		LayoutOrder = tab.Index,
 		ClipsDescendants = true,
 	})
 	button.Parent = window.TabList
-	V.Util.Corner(button, 6)
+	V.Util.Corner(button, 8)
+	V.BindTheme(button, "BackgroundColor3", "Selection")
 
 	local indicator = V.Util.New("Frame", {
 		Name = "Indicator",
 		BackgroundColor3 = V.Theme.Colors.Accent,
 		BorderSizePixel = 0,
-		Size = UDim2.new(0, 2, 0, 14),
-		Position = UDim2.new(0, 0, 0.5, -7),
+		Size = UDim2.new(0, 3, 0, 16),
+		Position = UDim2.new(0, 0, 0.5, -8),
 		BackgroundTransparency = 1,
 	})
 	V.Util.Corner(indicator, 2)
 	V.BindTheme(indicator, "BackgroundColor3", "Accent")
 	indicator.Parent = button
 
-	local icon = V.MakeIcon(options.Icon, 15, button)
+	local icon = V.MakeIcon(options.Icon, 16, button)
 	if icon then
-		icon.Position = UDim2.new(0, 12, 0.5, -7.5)
+		icon.Position = UDim2.new(0, 14, 0.5, -8)
 		icon.AnchorPoint = Vector2.new(0, 0.5)
-		icon.Position = UDim2.new(0, 12, 0.5, 0)
+		icon.Position = UDim2.new(0, 14, 0.5, 0)
 		V.BindTheme(icon, icon.ClassName == "ImageLabel" and "ImageColor3" or "TextColor3", "Muted")
 		tab.IconLabel = icon
 	end
@@ -2378,10 +2461,10 @@ local function createTab(window, first, second)
 	local label = V.Util.New("TextLabel", {
 		Name = "Label",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(options.Icon and 34 or 12, 0),
-		Size = UDim2.new(1, -(options.Icon and 40 or 18), 1, 0),
+		Position = UDim2.fromOffset(options.Icon and 36 or 14, 0),
+		Size = UDim2.new(1, -(options.Icon and 42 or 20), 1, 0),
 		Font = V.FontMedium,
-		TextSize = 12,
+		TextSize = 13,
 		TextColor3 = V.Theme.Colors.Muted,
 		Text = options.Title,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -2398,7 +2481,7 @@ local function createTab(window, first, second)
 	local function refreshTabColors()
 		local active = tab.Selected
 		V.Util.Tween(button, {
-			BackgroundTransparency = active and 0 or (hovered and 0.45 or 1),
+			BackgroundTransparency = active and 0.1 or (hovered and 0.55 or 1),
 		}, 0.13)
 		V.Util.Tween(label, {
 			TextColor3 = active and V.Theme.Colors.Text or V.Theme.Colors.Muted,
@@ -2411,8 +2494,8 @@ local function createTab(window, first, second)
 		end
 		V.Motion.To(indicator, {
 			BackgroundTransparency = active and 0 or 1,
-			Size = UDim2.new(0, 2, 0, active and 14 or 6),
-			Position = UDim2.new(0, 0, 0.5, active and -7 or -3),
+			Size = UDim2.new(0, 3, 0, active and 16 or 8),
+			Position = UDim2.new(0, 0, 0.5, active and -8 or -4),
 		}, 0.22, active and V.Motion.Pop or V.Motion.Soft)
 	end
 
@@ -2568,10 +2651,10 @@ function V.CreateWindow(first, second)
 	local shadowBack = V.Util.New("Frame", {
 		Name = "ShadowBack",
 		BackgroundColor3 = V.Theme.Colors.Shadow,
-		BackgroundTransparency = 0.9,
+		BackgroundTransparency = 0.88,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(-4, 4),
-		Size = UDim2.new(1, 8, 1, 10),
+		Position = UDim2.fromOffset(-10, 12),
+		Size = UDim2.new(1, 20, 1, 32),
 		ZIndex = 1,
 	})
 	V.Util.Corner(shadowBack, V.Layout.Corner + 4)
@@ -2581,10 +2664,10 @@ function V.CreateWindow(first, second)
 	local shadow = V.Util.New("Frame", {
 		Name = "Shadow",
 		BackgroundColor3 = V.Theme.Colors.Shadow,
-		BackgroundTransparency = 0.78,
+		BackgroundTransparency = 0.72,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(0, 5),
-		Size = UDim2.new(1, 0, 1, 4),
+		Position = UDim2.fromOffset(0, 8),
+		Size = UDim2.new(1, 0, 1, 16),
 		ZIndex = 2,
 	})
 	V.Util.Corner(shadow, V.Layout.Corner + 1)
@@ -2618,20 +2701,41 @@ function V.CreateWindow(first, second)
 		Name = "Sidebar",
 		BackgroundColor3 = V.Theme.Colors.Sidebar,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(6, 6),
-		Size = UDim2.new(0, V.Layout.SidebarWidth, 1, -12),
+		Position = UDim2.fromOffset(8, 8),
+		Size = UDim2.new(0, V.Layout.SidebarWidth, 1, -16),
 		ZIndex = 4,
 	})
-	V.Util.Corner(sidebar, 8)
+	V.Util.Corner(sidebar, 10)
 	V.BindTheme(sidebar, "BackgroundColor3", "Sidebar")
-	V.Util.Stroke(sidebar, V.Theme.Colors.Outline, 1, 0.6)
+	V.Util.Stroke(sidebar, V.Theme.Colors.Outline, 1, 0.3)
+	-- Faint vertical sheen: the sidebar should read as a raised surface rather
+	-- than a second window painted the same black as the first.
+	local sidebarSheen = V.Util.New("UIGradient", {
+		Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(196, 196, 210)),
+		Rotation = 90,
+	})
+	sidebarSheen.Parent = sidebar
 	sidebar.Parent = main
+
+	-- One-pixel seam between sidebar and page: the two surfaces should read as
+	-- separate panels, not one continuous black rectangle.
+	local sidebarSeam = V.Util.New("Frame", {
+		Name = "Seam",
+		BackgroundColor3 = V.Theme.Colors.Outline,
+		BackgroundTransparency = 0.55,
+		BorderSizePixel = 0,
+		Position = UDim2.new(0, V.Layout.SidebarWidth + 8, 0, 12),
+		Size = UDim2.new(0, 1, 1, -24),
+		ZIndex = 3,
+	})
+	V.BindTheme(sidebarSeam, "BackgroundColor3", "Outline")
+	sidebarSeam.Parent = main
 
 	-- logo
 	local logoFrame = V.Util.New("Frame", {
 		Name = "Logo",
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 52),
+		Size = UDim2.new(1, 0, 0, 62),
 		ZIndex = 5,
 	})
 	logoFrame.Parent = sidebar
@@ -2641,8 +2745,8 @@ function V.CreateWindow(first, second)
 		logoIcon = V.Util.New("ImageLabel", {
 			Name = "LogoIcon",
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(12, 12),
-			Size = UDim2.fromOffset(28, 28),
+			Position = UDim2.fromOffset(14, 15),
+			Size = UDim2.fromOffset(32, 32),
 			Image = options.Icon,
 			ScaleType = Enum.ScaleType.Fit,
 		})
@@ -2651,17 +2755,17 @@ function V.CreateWindow(first, second)
 			Name = "LogoIcon",
 			BackgroundColor3 = V.Theme.Colors.Accent,
 			BorderSizePixel = 0,
-			Position = UDim2.fromOffset(12, 12),
-			Size = UDim2.fromOffset(28, 28),
+			Position = UDim2.fromOffset(14, 15),
+			Size = UDim2.fromOffset(32, 32),
 		})
-		V.Util.Corner(logoIcon, 7)
+		V.Util.Corner(logoIcon, 9)
 		V.BindTheme(logoIcon, "BackgroundColor3", "Accent")
 		local glyph = V.Util.New("TextLabel", {
 			Name = "Glyph",
 			BackgroundTransparency = 1,
 			Size = UDim2.fromScale(1, 1),
 			Font = V.FontBold,
-			TextSize = 15,
+			TextSize = 17,
 			TextColor3 = V.Util.ContrastText(V.Theme.Colors.Accent),
 			Text = "V",
 		})
@@ -2673,10 +2777,10 @@ function V.CreateWindow(first, second)
 	local titleLabel = V.Util.New("TextLabel", {
 		Name = "Title",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(48, 13),
-		Size = UDim2.new(1, -56, 0, 16),
+		Position = UDim2.fromOffset(56, 15),
+		Size = UDim2.new(1, -66, 0, 18),
 		Font = V.FontBold,
-		TextSize = 14,
+		TextSize = 15,
 		TextColor3 = V.Theme.Colors.Text,
 		Text = options.Title,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -2688,8 +2792,8 @@ function V.CreateWindow(first, second)
 	local subtitleLabel = V.Util.New("TextLabel", {
 		Name = "Subtitle",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(48, 29),
-		Size = UDim2.new(1, -56, 0, 12),
+		Position = UDim2.fromOffset(56, 34),
+		Size = UDim2.new(1, -66, 0, 14),
 		Font = V.Font,
 		TextSize = 10,
 		TextColor3 = V.Theme.Colors.Muted,
@@ -2705,23 +2809,23 @@ function V.CreateWindow(first, second)
 		Name = "Search",
 		BackgroundColor3 = V.Theme.Colors.InputBg,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(8, 56),
-		Size = UDim2.new(1, -16, 0, 28),
+		Position = UDim2.fromOffset(10, 66),
+		Size = UDim2.new(1, -20, 0, 32),
 		ZIndex = 5,
 	})
-	V.Util.Corner(searchBox, 6)
+	V.Util.Corner(searchBox, 8)
 	V.BindTheme(searchBox, "BackgroundColor3", "InputBg")
-	local searchStroke = V.Util.Stroke(searchBox, V.Theme.Colors.Outline, 1, 0.35)
+	local searchStroke = V.Util.Stroke(searchBox, V.Theme.Colors.Outline, 1, 0.4)
 	V.BindTheme(searchStroke, "Color", "Outline")
 	searchBox.Parent = sidebar
 
 	local searchGlyph = V.Util.New("TextLabel", {
 		Name = "Glyph",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(8, 0),
-		Size = UDim2.fromOffset(14, 28),
+		Position = UDim2.fromOffset(10, 0),
+		Size = UDim2.fromOffset(16, 32),
 		Font = V.FontMedium,
-		TextSize = 13,
+		TextSize = 14,
 		TextColor3 = V.Theme.Colors.Dim,
 		Text = V.Glyph("search", "⌕"),
 	})
@@ -2731,13 +2835,13 @@ function V.CreateWindow(first, second)
 	local searchInput = V.Util.New("TextBox", {
 		Name = "Input",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(26, 0),
-		Size = UDim2.new(1, -32, 1, 0),
+		Position = UDim2.fromOffset(30, 0),
+		Size = UDim2.new(1, -38, 1, 0),
 		Font = V.Font,
-		TextSize = 11,
+		TextSize = 12,
 		TextColor3 = V.Theme.Colors.Text,
 		PlaceholderColor3 = V.Theme.Colors.Dim,
-		PlaceholderText = "Search",
+		PlaceholderText = "Search anything…",
 		Text = "",
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ClearTextOnFocus = false,
@@ -2751,8 +2855,8 @@ function V.CreateWindow(first, second)
 		Name = "TabScroll",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(8, 92),
-		Size = UDim2.new(1, -16, 1, -150),
+		Position = UDim2.fromOffset(10, 108),
+		Size = UDim2.new(1, -20, 1, -178),
 		CanvasSize = UDim2.new(0, 0, 0, 0),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollBarThickness = 0,
@@ -2768,7 +2872,7 @@ function V.CreateWindow(first, second)
 		AutomaticSize = Enum.AutomaticSize.Y,
 	})
 	tabList.Parent = tabScroll
-	V.Util.List(tabList, 3)
+	V.Util.List(tabList, 5)
 
 	-- footer / user card
 	local footer = V.Util.New("Frame", {
@@ -2777,11 +2881,11 @@ function V.CreateWindow(first, second)
 		BackgroundTransparency = 0.35,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 8, 1, -8),
-		Size = UDim2.new(1, -16, 0, 44),
+		Position = UDim2.new(0, 10, 1, -10),
+		Size = UDim2.new(1, -20, 0, 54),
 		ZIndex = 5,
 	})
-	V.Util.Corner(footer, 7)
+	V.Util.Corner(footer, 10)
 	V.BindTheme(footer, "BackgroundColor3", "PanelAlt")
 	footer.Parent = sidebar
 
@@ -2789,22 +2893,22 @@ function V.CreateWindow(first, second)
 		Name = "Avatar",
 		BackgroundColor3 = V.Theme.Colors.Hover,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(7, 8),
-		Size = UDim2.fromOffset(28, 28),
+		Position = UDim2.fromOffset(10, 11),
+		Size = UDim2.fromOffset(32, 32),
 		Image = user.Avatar or (user.UserId and ("rbxthumb://type=AvatarHeadShot&id=" .. tostring(user.UserId) .. "&w=64&h=64")) or "",
 		ScaleType = Enum.ScaleType.Crop,
 		ZIndex = 6,
 	})
-	V.Util.Corner(avatar, 14)
+	V.Util.Corner(avatar, 16)
 	avatar.Parent = footer
 
 	local userName = V.Util.New("TextLabel", {
 		Name = "Name",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(42, 8),
-		Size = UDim2.new(1, -84, 0, 14),
+		Position = UDim2.fromOffset(50, 11),
+		Size = UDim2.new(1, -94, 0, 15),
 		Font = V.FontMedium,
-		TextSize = 11,
+		TextSize = 12,
 		TextColor3 = V.Theme.Colors.Text,
 		Text = user.Name,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -2817,8 +2921,8 @@ function V.CreateWindow(first, second)
 	local userTag = V.Util.New("TextLabel", {
 		Name = "Tag",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(42, 23),
-		Size = UDim2.new(1, -84, 0, 12),
+		Position = UDim2.fromOffset(50, 29),
+		Size = UDim2.new(1, -94, 0, 13),
 		Font = V.Font,
 		TextSize = 10,
 		TextColor3 = V.Theme.Colors.Accent,
@@ -2837,10 +2941,10 @@ function V.CreateWindow(first, second)
 			BackgroundColor3 = V.Theme.Colors.Hover,
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -7 - ((order - 1) * 22), 0.5, 0),
-			Size = UDim2.fromOffset(18, 18),
+			Position = UDim2.new(1, -10 - ((order - 1) * 24), 0.5, 0),
+			Size = UDim2.fromOffset(20, 20),
 			Font = V.FontMedium,
-			TextSize = 11,
+			TextSize = 12,
 			TextColor3 = V.Theme.Colors.Muted,
 			Text = glyph,
 			AutoButtonColor = false,
@@ -2881,8 +2985,8 @@ function V.CreateWindow(first, second)
 	local content = V.Util.New("Frame", {
 		Name = "Content",
 		BackgroundTransparency = 1,
-		Position = UDim2.new(0, V.Layout.SidebarWidth + 12, 0, 0),
-		Size = UDim2.new(1, -(V.Layout.SidebarWidth + 12), 1, 0),
+		Position = UDim2.new(0, V.Layout.SidebarWidth + 8, 0, 0),
+		Size = UDim2.new(1, -(V.Layout.SidebarWidth + 8), 1, 0),
 		ZIndex = 4,
 	})
 	content.Parent = main
@@ -2901,8 +3005,8 @@ function V.CreateWindow(first, second)
 		BackgroundTransparency = 0.5,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 0, 1, 0),
-		Size = UDim2.new(1, -8, 0, 1),
+		Position = UDim2.new(0, 20, 1, 0),
+		Size = UDim2.new(1, -38, 0, 1),
 		ZIndex = 5,
 	})
 	V.BindTheme(headerDivider, "BackgroundColor3", "Outline")
@@ -2911,10 +3015,10 @@ function V.CreateWindow(first, second)
 	local headerTitle = V.Util.New("TextLabel", {
 		Name = "Title",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(2, 9),
-		Size = UDim2.new(1, -80, 0, 16),
+		Position = UDim2.fromOffset(20, 14),
+		Size = UDim2.new(1, -110, 0, 18),
 		Font = V.FontBold,
-		TextSize = 13,
+		TextSize = 16,
 		TextColor3 = V.Theme.Colors.Text,
 		Text = "",
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -2927,10 +3031,10 @@ function V.CreateWindow(first, second)
 	local headerSubtitle = V.Util.New("TextLabel", {
 		Name = "Subtitle",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(2, 24),
-		Size = UDim2.new(1, -80, 0, 12),
+		Position = UDim2.fromOffset(20, 34),
+		Size = UDim2.new(1, -110, 0, 14),
 		Font = V.Font,
-		TextSize = 10,
+		TextSize = 11,
 		TextColor3 = V.Theme.Colors.Muted,
 		Text = "",
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -2947,9 +3051,9 @@ function V.CreateWindow(first, second)
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, -offset, 0.5, 0),
-			Size = UDim2.fromOffset(22, 22),
+			Size = UDim2.fromOffset(26, 26),
 			Font = V.FontMedium,
-			TextSize = 12,
+			TextSize = 13,
 			TextColor3 = V.Theme.Colors.Muted,
 			Text = glyph,
 			AutoButtonColor = false,
@@ -2978,12 +3082,12 @@ function V.CreateWindow(first, second)
 		return button
 	end
 
-	headerButton(V.Glyph("close", "✖"), 4, function()
+	headerButton(V.Glyph("close", "✖"), 12, function()
 		-- Closing hides the window; the toggle key (or Window:Toggle) brings it
 		-- back. Window:Destroy is the irreversible version and is part of the API.
 		window:SetVisible(false)
 	end, "Close")
-	headerButton("—", 30, function()
+	headerButton("—", 44, function()
 		window:Minimize(not window.Minimized)
 	end, "Minimize")
 
@@ -3012,7 +3116,7 @@ function V.CreateWindow(first, second)
 		Visible = false,
 	})
 	searchPage.Parent = body
-	V.Util.Pad(searchPage, 0, { Left = 14, Right = 12, Top = 6, Bottom = 18 })
+	V.Util.Pad(searchPage, 0, { Left = V.Layout.ContentPad, Right = 14, Top = 14, Bottom = 20 })
 
 	local searchContent = V.Util.New("Frame", {
 		Name = "Content",
@@ -3248,14 +3352,14 @@ function V.CreateWindow(first, second)
 		self.SelectedTab = tab
 		if self.HeaderTitle then
 			self.HeaderTitle.Text = tab.Title
-			self.HeaderSubtitle.Text = tab.Desc or (self.Subtitle ~= "" and self.Subtitle or "")
+			self.HeaderSubtitle.Text = tab.Desc or ""
 			if V.Motion.Enabled then
 				-- The header title rises into place so a tab switch reads as a move,
 				-- not as a repaint.
-				self.HeaderTitle.Position = UDim2.fromOffset(2, 13)
-				V.Motion.To(self.HeaderTitle, { Position = UDim2.fromOffset(2, 9) }, 0.22)
+				self.HeaderTitle.Position = UDim2.fromOffset(20, 19)
+				V.Motion.To(self.HeaderTitle, { Position = UDim2.fromOffset(20, 14) }, 0.22)
 			else
-				self.HeaderTitle.Position = UDim2.fromOffset(2, 9)
+				self.HeaderTitle.Position = UDim2.fromOffset(20, 14)
 			end
 		end
 		if tab.Page then
@@ -3702,8 +3806,7 @@ function V.Search(window, query)
 			window.SelectedTab.Page.Visible = true
 			if window.HeaderTitle then
 				window.HeaderTitle.Text = window.SelectedTab.Title
-				window.HeaderSubtitle.Text = window.SelectedTab.Desc
-					or (window.Subtitle ~= "" and window.Subtitle or "")
+				window.HeaderSubtitle.Text = window.SelectedTab.Desc or ""
 			end
 		end
 		return
@@ -3868,7 +3971,7 @@ function V.CreateRow(container, options)
 	end
 
 	local hasDesc = options.Desc ~= nil and options.Desc ~= ""
-	local height = options.Height or (hasDesc and 50 or 38)
+	local height = options.Height or (hasDesc and 52 or 40)
 	local controlWidth = options.ControlWidth or 0
 
 	local frame = V.Util.New("Frame", {
@@ -3885,8 +3988,8 @@ function V.CreateRow(container, options)
 		BackgroundColor3 = V.Theme.Colors.Hover,
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(6, 1),
-		Size = UDim2.new(1, -12, 1, -2),
+		Position = UDim2.fromOffset(4, 1),
+		Size = UDim2.new(1, -8, 1, -2),
 		ZIndex = 0,
 	})
 	V.Util.Corner(hover, 5)
@@ -3895,10 +3998,10 @@ function V.CreateRow(container, options)
 	local title = V.Util.New("TextLabel", {
 		Name = "Title",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(12, hasDesc and 8 or 0),
-		Size = UDim2.new(1, -(controlWidth + 28), hasDesc and 16 or height, 0),
+		Position = UDim2.fromOffset(10, hasDesc and 9 or 0),
+		Size = UDim2.new(1, -(controlWidth + 26), hasDesc and 17 or height, 0),
 		Font = V.FontMedium,
-		TextSize = 12,
+		TextSize = 13,
 		TextColor3 = V.Theme.Colors.Text,
 		Text = tostring(options.Title or ""),
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -3913,10 +4016,10 @@ function V.CreateRow(container, options)
 		desc = V.Util.New("TextLabel", {
 			Name = "Desc",
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(12, 25),
-			Size = UDim2.new(1, -(options.ControlWidth or 30) - 26, 0, 13),
+			Position = UDim2.fromOffset(10, 27),
+			Size = UDim2.new(1, -(options.ControlWidth or 30) - 24, 0, 14),
 			Font = V.Font,
-			TextSize = 10,
+			TextSize = 11,
 			TextColor3 = V.Theme.Colors.Muted,
 			Text = tostring(options.Desc),
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -3931,7 +4034,7 @@ function V.CreateRow(container, options)
 		Name = "Control",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -10, 0.5, 0),
+		Position = UDim2.new(1, -8, 0.5, 0),
 		Size = UDim2.new(0, controlWidth, 1, 0),
 		ZIndex = 2,
 	})
@@ -3941,8 +4044,8 @@ function V.CreateRow(container, options)
 		Name = "Divider",
 		BackgroundColor3 = V.Theme.Colors.Divider,
 		BorderSizePixel = 0,
-		Position = UDim2.new(0, 12, 1, -1),
-		Size = UDim2.new(1, -24, 0, 1),
+		Position = UDim2.new(0, 10, 1, -1),
+		Size = UDim2.new(1, -20, 0, 1),
 		ZIndex = 1,
 		Visible = false,
 	})
@@ -4090,18 +4193,31 @@ function V.CreateSection(parent, first, second)
 		local header = V.Util.New("Frame", {
 			Name = "Header",
 			BackgroundTransparency = 1,
-			Size = UDim2.new(1, 0, 0, 24),
+			Size = UDim2.new(1, 0, 0, 28),
 			Position = UDim2.fromOffset(0, 0),
 		})
 		header.Parent = holder
 
+		-- Small accent tick before the label: the section title reads as a
+		-- heading instead of another dim line of body text.
+		local marker = V.Util.New("Frame", {
+			Name = "Marker",
+			BackgroundColor3 = V.Theme.Colors.Accent,
+			BorderSizePixel = 0,
+			Position = UDim2.fromOffset(0, 9),
+			Size = UDim2.fromOffset(2, 10),
+		})
+		V.Util.Corner(marker, 1)
+		V.BindTheme(marker, "BackgroundColor3", "Accent")
+		marker.Parent = header
+
 		local headerLabel = V.Util.New("TextLabel", {
 			Name = "Title",
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(4, 4),
-			Size = UDim2.new(1, -30, 0, 14),
+			Position = UDim2.fromOffset(10, 7),
+			Size = UDim2.new(1, -40, 0, 14),
 			Font = V.FontBold,
-			TextSize = 10,
+			TextSize = 11,
 			TextColor3 = V.Theme.Colors.Muted,
 			Text = string.upper(tostring(options.Title)),
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -4132,8 +4248,8 @@ function V.CreateSection(parent, first, second)
 
 		section.HeaderFrame = header
 		section.HeaderLabel = headerLabel
-		section.Chevron = chevron
-		y = 24
+					section.Chevron = chevron
+		y = 28
 	end
 
 	local card = V.Util.New("Frame", {
@@ -4144,10 +4260,23 @@ function V.CreateSection(parent, first, second)
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 	})
-	V.Util.Corner(card, 8)
+	V.Util.Corner(card, 10)
 	V.BindTheme(card, "BackgroundColor3", "Panel")
-	V.Util.Stroke(card, V.Theme.Colors.Outline, 1, 0.55)
+	V.Util.Stroke(card, V.Theme.Colors.Outline, 1, 0.2)
 	card.Parent = holder
+
+	-- A one-pixel light edge along the top of the card gives the panel a lit
+	-- rim instead of a flat fill.
+	local cardEdge = V.Util.New("Frame", {
+		Name = "Edge",
+		BackgroundColor3 = Color3.fromHex("#FFFFFF"),
+		BackgroundTransparency = 0.94,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(8, 0),
+		Size = UDim2.new(1, -16, 0, 1),
+		ZIndex = 2,
+	})
+	cardEdge.Parent = card
 
 	local content = V.Util.New("Frame", {
 		Name = "Content",
@@ -4156,7 +4285,7 @@ function V.CreateSection(parent, first, second)
 		AutomaticSize = Enum.AutomaticSize.Y,
 	})
 	content.Parent = card
-	V.Util.Pad(content, 0, { Top = 4, Bottom = 4, Left = 0, Right = 0 })
+	V.Util.Pad(content, 0, { Top = 10, Bottom = 10, Left = 10, Right = 10 })
 	V.Util.List(content, 0)
 
 	section.Frame = holder
@@ -4334,9 +4463,9 @@ function V.CreateTabbox(parent, options)
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 	})
-	V.Util.Corner(card, 8)
+	V.Util.Corner(card, 10)
 	V.BindTheme(card, "BackgroundColor3", "Panel")
-	V.Util.Stroke(card, V.Theme.Colors.Outline, 1, 0.55)
+	V.Util.Stroke(card, V.Theme.Colors.Outline, 1, 0.2)
 	card.Parent = holder
 
 	local header = V.Util.New("Frame", {
@@ -4933,13 +5062,13 @@ V.Elements.Button = function(container, first, second)
 		Position = UDim2.fromOffset(10, 4),
 		Size = UDim2.new(1, -20, 1, -8),
 		Font = V.FontMedium,
-		TextSize = 12,
+		TextSize = 13,
 		TextColor3 = V.Theme.Colors.Text,
 		Text = "",
 		AutoButtonColor = false,
 		ClipsDescendants = true,
 	})
-	V.Util.Corner(button, 6)
+	V.Util.Corner(button, 8)
 	if not options.Color then
 		V.BindTheme(button, "BackgroundColor3", "PanelAlt")
 	end
@@ -4952,7 +5081,7 @@ V.Elements.Button = function(container, first, second)
 		Position = UDim2.fromOffset(12, hasDesc and 7 or 0),
 		Size = UDim2.new(1, -24, hasDesc and 15 or 1, hasDesc and 0 or 0),
 		Font = V.FontMedium,
-		TextSize = 12,
+		TextSize = 13,
 		TextColor3 = V.Theme.Colors.Text,
 		Text = tostring(title),
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -4970,7 +5099,7 @@ V.Elements.Button = function(container, first, second)
 			Position = UDim2.fromOffset(12, 22),
 			Size = UDim2.new(1, -24, 0, 13),
 			Font = V.Font,
-			TextSize = 10,
+			TextSize = 11,
 			TextColor3 = V.Theme.Colors.Muted,
 			Text = tostring(options.Desc),
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -5363,7 +5492,7 @@ V.Elements.Toggle = function(container, first, second, third)
 		Type = "Toggle",
 		Title = element.Title,
 		Desc = element.Desc,
-		ControlWidth = 48,
+		ControlWidth = 52,
 		Height = options.Height,
 	})
 
@@ -5373,10 +5502,10 @@ V.Elements.Toggle = function(container, first, second, third)
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -6, 0.5, 0),
-		Size = UDim2.fromOffset(38, 20),
+		Size = UDim2.fromOffset(42, 22),
 		ZIndex = 2,
 	})
-	V.Util.Corner(switch, 10)
+	V.Util.Corner(switch, 11)
 	switch.Parent = row.Frame
 
 	local switchStroke = V.Util.Stroke(switch, V.Theme.Colors.Outline, 1, 0.2)
@@ -5387,10 +5516,10 @@ V.Elements.Toggle = function(container, first, second, third)
 		BackgroundColor3 = V.Theme.Colors.Muted,
 		BorderSizePixel = 0,
 		Position = UDim2.fromOffset(2, 2),
-		Size = UDim2.fromOffset(16, 16),
+		Size = UDim2.fromOffset(18, 18),
 		ZIndex = 3,
 	})
-	V.Util.Corner(knob, 8)
+	V.Util.Corner(knob, 9)
 	knob.Parent = switch
 
 	-- A soft accent glow behind the switch when enabled.
@@ -5404,7 +5533,7 @@ V.Elements.Toggle = function(container, first, second, third)
 		Size = UDim2.new(1, 8, 1, 8),
 		ZIndex = 1,
 	})
-	V.Util.Corner(glow, 14)
+	V.Util.Corner(glow, 12)
 	V.BindTheme(glow, "BackgroundColor3", "Accent")
 	glow.Parent = switch
 
@@ -5422,7 +5551,7 @@ V.Elements.Toggle = function(container, first, second, third)
 		-- Back easing gives the knob a small overshoot, so the switch feels
 		-- physical instead of sliding on rails.
 		V.Motion.To(knob, {
-			Position = UDim2.new(0, value and 20 or 2, 0, 2),
+			Position = UDim2.new(0, value and 22 or 2, 0, 2),
 			BackgroundColor3 = value and V.AccentText() or V.Theme.Colors.Muted,
 		}, 0.24, V.Motion.Pop)
 		V.Motion.To(glow, {
@@ -5605,9 +5734,9 @@ V.Elements.Slider = function(container, first, second, third, fourth, fifth)
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, 0, 0.5, 0),
-		Size = UDim2.fromOffset(48, 22),
+		Size = UDim2.fromOffset(52, 24),
 		Font = V.FontMono,
-		TextSize = 10,
+		TextSize = 12,
 		TextColor3 = V.Theme.Colors.Text,
 		Text = "",
 		PlaceholderText = "0",
@@ -6121,7 +6250,7 @@ V.Elements.Dropdown = function(container, first, second, third, fourth)
 		Position = UDim2.fromOffset(9, 0),
 		Size = UDim2.new(1, -26, 1, 0),
 		Font = V.Font,
-		TextSize = 11,
+		TextSize = 12,
 		TextColor3 = V.Theme.Colors.Text,
 		Text = "",
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -6138,7 +6267,7 @@ V.Elements.Dropdown = function(container, first, second, third, fourth)
 		Position = UDim2.new(1, -7, 0.5, 0),
 		Size = UDim2.fromOffset(12, 12),
 		Font = V.FontMedium,
-		TextSize = 10,
+		TextSize = 11,
 		TextColor3 = V.Theme.Colors.Muted,
 		Text = "▾",
 		ZIndex = 3,
