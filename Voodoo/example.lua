@@ -23,7 +23,7 @@ local env = (getgenv and getgenv()) or _G
 -- The library build this menu is written against. A cached copy only counts if
 -- it is exactly this version: an older one lacks the current API and would fail
 -- halfway through the build, so it is replaced by the download instead.
-local REQUIRED = "1.2.0"
+local REQUIRED = "1.3.0"
 
 local Library = env.Voodoo
 if Library and Library.Version ~= REQUIRED then
@@ -101,6 +101,7 @@ local Window = Library:Window({
 	Size = UDim2.fromOffset(760, 520),
 	ToggleKey = Enum.KeyCode.RightShift,
 	SettingsTab = true,
+	Splash = true,
 	User = {
 		Name = LocalPlayer and (LocalPlayer.DisplayName or LocalPlayer.Name) or "player",
 		Tag = "demo",
@@ -474,6 +475,13 @@ Configs:Button({
 
 local About = Misc:Section({ Title = "About" })
 About:Label("Elements: " .. #Library.Registry)
+About:Button({
+	Title = "Replay intro",
+	Desc = "Play the startup animation again",
+	Callback = function()
+		Library:PlaySplash()
+	end,
+})
 About:Button({
 	Title = "Copy debug info",
 	Callback = function()

@@ -3,12 +3,13 @@
 		V O O D O O   —   a complete, self-contained Roblox UI library
 	═══════════════════════════════════════════════════════════════════════════
 
-	Version : 1.2.0
-	Style   : Voodoo — dark glass, accent tab indicator, dense rows, floating
+	Version : 1.3.0
+	Style   : Voodoo — dark glass, sliding tab indicator, dense rows, floating
 	          dropdowns, HSV colour picker, configs, keybind manager.
-	Motion  : one shared clock for window, tab, popup, dialog, notification,
-	          accordion and element transitions; Library:SetAnimations(false)
-	          applies every final value immediately.
+	Motion  : a startup splash, window entrance, page crossfades, popups,
+	          dialogs, notifications, accordion and element transitions all run
+	          on one shared motion table; Library:SetAnimations(false) applies
+	          every final value immediately.
 	Made for: executors (Solara / Wave / Delta / Fluxus / Synapse) and Studio.
 
 	Loading
@@ -17,7 +18,7 @@
 
 		local Window = Library:Window({
 			Title = "VOODOO",
-			Subtitle = "v1.2.0 — made by you",
+			Subtitle = "v1.3.0 — made by you",
 			Icon = "rbxassetid://0",
 			ToggleKey = Enum.KeyCode.RightShift,
 			Theme = "Voodoo",                 -- see Library.Themes
@@ -65,7 +66,7 @@
 local V = {}
 
 V.Name = "Voodoo"
-V.Version = "1.2.0"
+V.Version = "1.3.0"
 V.Build = "2026.12.07"
 V.Debug = false
 
@@ -380,6 +381,28 @@ function Util.Stroke(instance, color, thickness, transparency)
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = instance
 	return stroke
+end
+
+-- A CanvasGroup lets a whole subtree fade as one layer (tab pages, the splash
+-- wordmark). Returns nil on clients without the class, so callers keep a plain
+-- Frame path instead of assuming GroupTransparency exists.
+function Util.Canvas(parent, name)
+	local ok, group = pcall(function()
+		return Instance.new("CanvasGroup")
+	end)
+	if not ok or not group then
+		return nil
+	end
+	group.Name = name or "Canvas"
+	group.BackgroundTransparency = 1
+	group.BorderSizePixel = 0
+	group.Size = UDim2.fromScale(1, 1)
+	group.Position = UDim2.fromOffset(0, 0)
+	group.ZIndex = 1
+	if parent then
+		group.Parent = parent
+	end
+	return group
 end
 
 function Util.Pad(instance, all, overrides)
@@ -2202,6 +2225,7 @@ V.Layout = {
 	Corner = 12,
 	RowPadding = 12,
 	TabHeight = 34,
+	TabGap = 5,
 	ContentPad = 20,
 }
 
@@ -2242,6 +2266,383 @@ function V.MakeIcon(icon, size, parent)
 		instance.Parent = parent
 	end
 	return instance
+end
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  STARTUP SPLASH
+-- ═══════════════════════════════════════════════════════════════════════════
+-- A short full-screen intro shown once per load: the VoodooLibrary wordmark
+-- rises over a dim backdrop, a progress bar fills, then the menu grows in
+-- underneath it. It is skipped with `Splash = false` or when the executor has
+-- no TweenService; with animations off it holds as a static card. Click or
+-- press any key to skip.
+
+V.Splash = {
+	Enabled = true,
+	Shown = false,
+	Title = "VoodooLibrary",
+	Subtitle = "By Nubbihax",
+	Duration = 2.4,
+	Active = false,
+	Waiting = {},
+	Frame = nil,
+}
+
+function V.SetSplash(enabled)
+	V.Splash.Enabled = enabled and true or false
+	return V.Splash.Enabled
+end
+
+function V.SetSplashText(title, subtitle)
+	if title ~= nil then
+		V.Splash.Title = tostring(title)
+	end
+	if subtitle ~= nil then
+		V.Splash.Subtitle = tostring(subtitle)
+	end
+end
+
+-- Notifications fired while the intro is up would otherwise spend their whole
+-- lifetime hidden behind it; they are built when the splash leaves instead.
+function V.Splash.Queue(callback)
+	if not V.Splash.Active or type(callback) ~= "function" then
+		return false
+	end
+	table.insert(V.Splash.Waiting, callback)
+	return true
+end
+
+function V.Splash.Skip()
+	if V.Splash.Active and V.Splash.Finish then
+		V.Splash.Finish()
+	end
+end
+
+function V.Splash.Play(callback, force)
+	local splash = V.Splash
+	local function handOver()
+		if callback then
+			pcall(callback)
+		end
+	end
+	if splash.Active then
+		handOver()
+		return
+	end
+	if (not force and not splash.Enabled)
+		or (not force and splash.Shown)
+		or not V.Services.TweenService then
+		handOver()
+		return
+	end
+
+	V.EnsureRoot()
+	local overlays = V.Layers.Overlays
+	if not overlays then
+		handOver()
+		return
+	end
+	local instant = not V.Motion.Enabled
+
+	-- A replay can arrive while the previous overlay is still fading out; the
+	-- stale frame is destroyed here so two wordmarks never stack on screen.
+	if splash.Frame then
+		pcall(function()
+			splash.Frame:Destroy()
+		end)
+		splash.Frame = nil
+	end
+
+	splash.Shown = true
+	splash.Active = true
+	local token = {}
+	splash.Token = token
+
+	local overlay = V.Util.New("TextButton", {
+		Name = "VoodooSplash",
+		BackgroundColor3 = V.Theme.Colors.Background,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
+		Text = "",
+		AutoButtonColor = false,
+		Modal = true,
+		ZIndex = 950,
+	})
+	V.BindTheme(overlay, "BackgroundColor3", "Background")
+	overlay.Parent = overlays
+	splash.Frame = overlay
+
+	local hasGroup = false
+	local holder = V.Util.Canvas(overlay, "Wordmark")
+	if holder then
+		hasGroup = true
+		holder.Size = UDim2.fromOffset(320, 236)
+		holder.AnchorPoint = Vector2.new(0.5, 0.5)
+		holder.Position = UDim2.fromScale(0.5, 0.5)
+		holder.ZIndex = 951
+		holder.GroupTransparency = 1
+	else
+		holder = V.Util.New("Frame", {
+			Name = "Wordmark",
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Size = UDim2.fromOffset(320, 236),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			ZIndex = 951,
+		})
+		holder.Parent = overlay
+	end
+
+	local tile = V.Util.New("Frame", {
+		Name = "Tile",
+		BackgroundColor3 = V.Theme.Colors.Accent,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 14),
+		Size = UDim2.fromOffset(58, 58),
+		ZIndex = 952,
+	})
+	V.Util.Corner(tile, 17)
+	V.BindTheme(tile, "BackgroundColor3", "Accent")
+	local tileStroke = V.Util.Stroke(tile, Color3.fromRGB(255, 255, 255), 1, 0.78)
+	tile.Parent = holder
+
+	local sweep = V.Util.New("UIGradient", {
+		Color = ColorSequence.new(
+			V.Util.Lighten(V.Theme.Colors.Accent, 0.42),
+			V.Util.Darken(V.Theme.Colors.Accent, 0.32)
+		),
+		Rotation = 0,
+	})
+	sweep.Parent = tile
+
+	local glyph = V.Util.New("TextLabel", {
+		Name = "Glyph",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Font = V.FontBold,
+		TextSize = 27,
+		TextColor3 = V.AccentText(),
+		Text = "V",
+		ZIndex = 953,
+	})
+	glyph.Parent = tile
+
+	local wordmark = V.Util.New("TextLabel", {
+		Name = "Title",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(0, 98),
+		Size = UDim2.new(1, 0, 0, 36),
+		Font = V.FontBold,
+		TextSize = 28,
+		TextColor3 = V.Theme.Colors.Text,
+		Text = splash.Title,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextTransparency = 1,
+		ZIndex = 952,
+	})
+	local wordmarkSweep = V.Util.New("UIGradient", {
+		Color = ColorSequence.new(
+			V.Theme.Colors.Text,
+			V.Util.LerpColor(V.Theme.Colors.Text, V.Theme.Colors.Accent, 0.65)
+		),
+		Rotation = 0,
+	})
+	wordmarkSweep.Parent = wordmark
+	wordmark.Parent = holder
+
+	local byline = V.Util.New("TextLabel", {
+		Name = "Byline",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(0, 134),
+		Size = UDim2.new(1, 0, 0, 16),
+		Font = V.FontMedium,
+		TextSize = 11,
+		TextColor3 = V.Theme.Colors.Muted,
+		Text = splash.Subtitle,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextTransparency = 1,
+		ZIndex = 952,
+	})
+	V.BindTheme(byline, "TextColor3", "Muted")
+	byline.Parent = holder
+
+	local track = V.Util.New("Frame", {
+		Name = "Progress",
+		BackgroundColor3 = V.Theme.Colors.Outline,
+		BackgroundTransparency = 0.5,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 186),
+		Size = UDim2.fromOffset(0, 3),
+		ZIndex = 952,
+	})
+	V.Util.Corner(track, 2)
+	V.BindTheme(track, "BackgroundColor3", "Outline")
+	track.Parent = holder
+
+	local fill = V.Util.New("Frame", {
+		Name = "Fill",
+		BackgroundColor3 = V.Theme.Colors.Accent,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(0, 1),
+		ZIndex = 953,
+	})
+	V.Util.Corner(fill, 2)
+	V.BindTheme(fill, "BackgroundColor3", "Accent")
+	fill.Parent = track
+
+	local versionLabel = V.Util.New("TextLabel", {
+		Name = "Version",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(0, 198),
+		Size = UDim2.new(1, 0, 0, 12),
+		Font = V.Font,
+		TextSize = 9,
+		TextColor3 = V.Theme.Colors.Dim,
+		Text = "v" .. V.Version,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextTransparency = 1,
+		ZIndex = 952,
+	})
+	V.BindTheme(versionLabel, "TextColor3", "Dim")
+	versionLabel.Parent = holder
+
+	-- Entrance: the panel fades up, the tile springs to full size, the wordmark
+	-- and byline rise into place, then the bar fills. Click or any key skips.
+	local holderScale = V.Motion.ScaleOf(holder)
+	holderScale.Scale = 0.94
+	V.Motion.To(overlay, { BackgroundTransparency = 0 }, 0.3)
+	if hasGroup then
+		V.Motion.To(holder, { GroupTransparency = 0 }, 0.4)
+	end
+	V.Motion.To(holderScale, { Scale = 1 }, 0.6, V.Motion.Pop)
+	V.Motion.To(sweep, { Rotation = 180 }, splash.Duration - 0.2, V.Motion.Soft)
+	-- TweenInfo delays are absolute while durations are scaled, so every stagger
+	-- delay goes through Motion.Duration too; otherwise the fill and the hold
+	-- drift apart at any speed other than 100%.
+	V.Motion.To(wordmark, {
+		TextTransparency = 0,
+		Position = UDim2.fromOffset(0, 90),
+	}, 0.5, V.Motion.Quint, Enum.EasingDirection.Out, V.Motion.Duration(0.24))
+	V.Motion.To(byline, {
+		TextTransparency = 0,
+		Position = UDim2.fromOffset(0, 128),
+	}, 0.5, V.Motion.Quint, Enum.EasingDirection.Out, V.Motion.Duration(0.34))
+	V.Motion.To(track, { Size = UDim2.fromOffset(224, 3) }, 0.4, V.Motion.Soft, Enum.EasingDirection.Out, V.Motion.Duration(0.5))
+	V.Motion.To(fill, { Size = UDim2.fromScale(1, 1) }, 1.5, V.Motion.Soft, Enum.EasingDirection.Out, V.Motion.Duration(0.62))
+	V.Motion.To(versionLabel, { TextTransparency = 0.45 }, 0.4, V.Motion.Soft, Enum.EasingDirection.Out, V.Motion.Duration(0.8))
+
+	local connections = {}
+	local function bind(signal, handler)
+		local connection = V.Connect(signal, handler)
+		if connection then
+			table.insert(connections, connection)
+		end
+	end
+	bind(overlay.MouseButton1Click, function()
+		splash.Skip()
+	end)
+	bind(V.Services.UserInputService and V.Services.UserInputService.InputBegan, function(input, processed)
+		if processed then
+			return
+		end
+		if input.UserInputType == Enum.UserInputType.Keyboard
+			or input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch then
+			splash.Skip()
+		end
+	end)
+
+	local finished = false
+	local function finish()
+		if finished then
+			return
+		end
+		finished = true
+		splash.Active = false
+		if splash.Token == token then
+			splash.Token = nil
+		end
+		for _, connection in ipairs(connections) do
+			pcall(function()
+				connection:Disconnect()
+			end)
+		end
+		connections = {}
+		local waiting = splash.Waiting
+		splash.Waiting = {}
+		if not V.State.Unloaded then
+			-- The reveal delay below starts the window entrance a beat into the
+			-- fade, so it is not spent behind an opaque overlay.
+			if callback then
+				local ok, err = pcall(callback)
+				if not ok then
+					warn("[Voodoo] splash callback error: " .. tostring(err))
+				end
+				callback = nil
+			end
+			-- Queued toasts obey the same cap as every other notification.
+			for _, fn in ipairs(waiting) do
+				V.DeliverNotification(fn)
+			end
+		end
+		local function dispose()
+			if splash.Frame == overlay then
+				splash.Frame = nil
+			end
+			if splash.Finish == finish then
+				splash.Finish = nil
+			end
+			pcall(function()
+				overlay:Destroy()
+			end)
+		end
+		if instant then
+			dispose()
+			return
+		end
+		V.Motion.To(overlay, { BackgroundTransparency = 1 }, 0.34, V.Motion.Soft, Enum.EasingDirection.In)
+		V.Motion.To(holderScale, { Scale = 1.03 }, 0.3, V.Motion.Soft, Enum.EasingDirection.In)
+		if hasGroup then
+			V.Motion.To(holder, { GroupTransparency = 1 }, 0.26)
+		else
+			-- No CanvasGroup: fade the pieces so the fallback exit is not a pop.
+			local pieces = {
+				{ wordmark, "TextTransparency" },
+				{ byline, "TextTransparency" },
+				{ versionLabel, "TextTransparency" },
+				{ glyph, "TextTransparency" },
+				{ tile, "BackgroundTransparency" },
+				{ tileStroke, "Transparency" },
+				{ track, "BackgroundTransparency" },
+				{ fill, "BackgroundTransparency" },
+			}
+			for _, piece in ipairs(pieces) do
+				V.Motion.To(piece[1], { [piece[2]] = 1 }, 0.22)
+			end
+		end
+		V.Motion.After(0.36, dispose)
+	end
+	splash.Finish = finish
+
+	if instant then
+		-- Animations are off: hold the finished card for the configured time,
+		-- then hand over without a transition.
+		task.delay(splash.Duration, function()
+			if splash.Token == token then
+				finish()
+			end
+		end)
+	else
+		V.Motion.After(splash.Duration, function()
+			if splash.Token == token then
+				finish()
+			end
+		end)
+	end
 end
 
 local function normalizeWindowOptions(first, second)
@@ -2291,6 +2692,7 @@ local function createTab(window, first, second)
 	options.Title = options.Title or options.Name or "Tab"
 	options.Icon = options.Icon
 	options.Desc = options.Desc or options.Description
+	options.IsSettingsTab = options.IsSettingsTab == true
 
 	local tab = {
 		Window = window,
@@ -2301,6 +2703,7 @@ local function createTab(window, first, second)
 		Sections = {},
 		Order = 0,
 		Selected = false,
+		IsSettingsTab = options.IsSettingsTab,
 		Locked = options.Locked or false,
 		Index = #window.Tabs + 1,
 	}
@@ -2321,7 +2724,17 @@ local function createTab(window, first, second)
 		ElasticBehavior = Enum.ElasticBehavior.WhenScrollable,
 		Visible = false,
 	})
-	page.Parent = window.Body
+
+	-- Pages fade through each other on clients that have CanvasGroup; elsewhere
+	-- the group is nil and tabs swap exactly as before.
+	local pageGroup = V.Util.Canvas(window.Body, "PageGroup_" .. options.Title)
+	if pageGroup then
+		pageGroup.Visible = false
+		page.Parent = pageGroup
+		tab.PageGroup = pageGroup
+	else
+		page.Parent = window.Body
+	end
 
 	local content = V.Util.New("Frame", {
 		Name = "Content",
@@ -2437,18 +2850,6 @@ local function createTab(window, first, second)
 	V.Util.Corner(button, 8)
 	V.BindTheme(button, "BackgroundColor3", "Selection")
 
-	local indicator = V.Util.New("Frame", {
-		Name = "Indicator",
-		BackgroundColor3 = V.Theme.Colors.Accent,
-		BorderSizePixel = 0,
-		Size = UDim2.new(0, 3, 0, 16),
-		Position = UDim2.new(0, 0, 0.5, -8),
-		BackgroundTransparency = 1,
-	})
-	V.Util.Corner(indicator, 2)
-	V.BindTheme(indicator, "BackgroundColor3", "Accent")
-	indicator.Parent = button
-
 	local icon = V.MakeIcon(options.Icon, 16, button)
 	if icon then
 		icon.Position = UDim2.new(0, 14, 0.5, -8)
@@ -2475,7 +2876,6 @@ local function createTab(window, first, second)
 
 	tab.TabButton = button
 	tab.TabLabel = label
-	tab.TabIndicator = indicator
 
 	local hovered = false
 	local function refreshTabColors()
@@ -2492,11 +2892,6 @@ local function createTab(window, first, second)
 					active and V.Theme.Colors.Accent or V.Theme.Colors.Muted,
 			}, 0.13)
 		end
-		V.Motion.To(indicator, {
-			BackgroundTransparency = active and 0 or 1,
-			Size = UDim2.new(0, 3, 0, active and 16 or 8),
-			Position = UDim2.new(0, 0, 0.5, active and -8 or -4),
-		}, 0.22, active and V.Motion.Pop or V.Motion.Soft)
 	end
 
 	V.Connect(button.InputBegan, function(input)
@@ -2523,12 +2918,27 @@ local function createTab(window, first, second)
 	table.insert(window.Tabs, tab)
 	V.AttachContainer(tab)
 
-	if options.Default or options.Selected or #window.Tabs == 1 then
+	-- The built-in settings tab is created before the script's own tabs, so it
+	-- would otherwise be the page the menu opens on. The first real tab takes
+	-- over the selection once; the settings page stays reachable in the sidebar.
+	local selectable = options.Visible ~= false
+	local replacesSettings = selectable
+		and window.SelectedTab
+		and window.SelectedTab.IsSettingsTab
+		and not tab.IsSettingsTab
+		and not window.FirstUserTabSelected
+	if selectable and (options.Default or options.Selected or #window.Tabs == 1 or replacesSettings) then
 		window:SelectTab(tab)
+		if replacesSettings then
+			window.FirstUserTabSelected = true
+		end
 	end
 
 	if options.Visible == false then
 		button.Visible = false
+		if window.SelectedTab == tab and window.UpdateTabPip then
+			window.UpdateTabPip(tab, true)
+		end
 	end
 
 	V.EndConnectionCapture(_capture, tab)
@@ -2872,7 +3282,65 @@ function V.CreateWindow(first, second)
 		AutomaticSize = Enum.AutomaticSize.Y,
 	})
 	tabList.Parent = tabScroll
-	V.Util.List(tabList, 5)
+	V.Util.List(tabList, V.Layout.TabGap)
+
+	-- One accent bar for the whole list, sliding between the selected rows.
+	-- It lives in the scroll frame (not the list) so it never takes part in the
+	-- layout, and it scrolls with the tabs.
+	local tabPip = V.Util.New("Frame", {
+		Name = "TabPip",
+		BackgroundColor3 = V.Theme.Colors.Accent,
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(0, 9),
+		Size = UDim2.fromOffset(3, 16),
+		Visible = false,
+		ZIndex = 6,
+	})
+	V.Util.Corner(tabPip, 2)
+	V.BindTheme(tabPip, "BackgroundColor3", "Accent")
+	tabPip.Parent = tabScroll
+	window.TabPip = tabPip
+
+	local function updateTabPip(tab, instant)
+		if not tab or not tab.TabButton or tab.TabButton.Visible == false then
+			tabPip.Visible = false
+			return
+		end
+		local y = 0
+		for _, other in ipairs(window.Tabs) do
+			if other == tab then
+				break
+			end
+			if other.TabButton and other.TabButton.Visible then
+				y = y + V.Layout.TabHeight + V.Layout.TabGap
+			end
+		end
+		local target = UDim2.fromOffset(0, y + 9)
+		tabPip.Visible = true
+		if instant or not V.Motion.Enabled then
+			tabPip.Position = target
+		else
+			V.Motion.To(tabPip, { Position = target }, 0.28, V.Motion.Pop)
+		end
+	end
+	window.UpdateTabPip = updateTabPip
+
+	-- One owner for the page/page-group pair, so search, minimize and selection
+	-- cannot leave a hidden page's group visible or vice versa.
+	local function setPageShown(tab, shown)
+		if not tab or not tab.Page then
+			return
+		end
+		tab.Page.Visible = shown and true or false
+		if tab.PageGroup then
+			tab.PageGroup.Visible = shown and true or false
+			if not shown then
+				tab.PageGroup.GroupTransparency = 0
+			end
+		end
+	end
+	window.SetPageShown = setPageShown
 
 	-- footer / user card
 	local footer = V.Util.New("Frame", {
@@ -3082,12 +3550,13 @@ function V.CreateWindow(first, second)
 		return button
 	end
 
-	headerButton(V.Glyph("close", "✖"), 12, function()
+		headerButton(V.Glyph("close", "✖"), 12, function()
 		-- Closing hides the window; the toggle key (or Window:Toggle) brings it
 		-- back. Window:Destroy is the irreversible version and is part of the API.
 		window:SetVisible(false)
+
 	end, "Close")
-	headerButton("—", 44, function()
+	window.MinimizeButton = headerButton("—", 44, function()
 		window:Minimize(not window.Minimized)
 	end, "Minimize")
 
@@ -3224,6 +3693,7 @@ function V.CreateWindow(first, second)
 	})
 	V.BindTheme(grip, "TextColor3", "Dim")
 	grip.Parent = main
+	window.ResizeGrip = grip
 	V.Connect(grip.MouseEnter, function()
 		V.Motion.To(grip, { TextColor3 = V.Theme.Colors.Accent }, 0.16)
 	end)
@@ -3273,7 +3743,7 @@ function V.CreateWindow(first, second)
 	-- ── visibility ─────────────────────────────────────────────────────────
  	local visibilityToken = 0
 
-	local function applyVisible(visible, instant)
+	local function applyVisible(visible, instant, delayTime)
 		visible = visible and true or false
 		visibilityToken = visibilityToken + 1
 		local token = visibilityToken
@@ -3295,7 +3765,7 @@ function V.CreateWindow(first, second)
 			if scale and not instant then
 				if V.Motion.Enabled then
 					scale.Scale = 0.94
-					V.Motion.To(scale, { Scale = 1 }, 0.24, V.Motion.Pop)
+					V.Motion.To(scale, { Scale = 1 }, 0.24, V.Motion.Pop, nil, delayTime)
 				else
 					scale.Scale = 1
 				end
@@ -3312,6 +3782,41 @@ function V.CreateWindow(first, second)
 		end
 	end
 
+	-- A brief assemble on first reveal: sidebar slides in from the left, the
+	-- page from the right, the user card settles upward. Only once per window.
+	local function playEntrance(delayTime)
+		if window.EntrancePlayed or not V.Motion.Enabled then
+			return
+		end
+		window.EntrancePlayed = true
+		delayTime = delayTime or 0
+		sidebar.Position = UDim2.fromOffset(0, 8)
+		V.Motion.To(sidebar, { Position = UDim2.fromOffset(8, 8) }, 0.34, V.Motion.Quint, nil, delayTime)
+		content.Position = UDim2.new(0, V.Layout.SidebarWidth + 18, 0, 0)
+		V.Motion.To(content, { Position = UDim2.new(0, V.Layout.SidebarWidth + 8, 0, 0) }, 0.34, V.Motion.Quint, nil, delayTime)
+		footer.Position = UDim2.new(0, 10, 1, -4)
+		V.Motion.To(footer, { Position = UDim2.new(0, 10, 1, -10) }, 0.4, V.Motion.Quint, Enum.EasingDirection.Out, 0.04 + delayTime)
+		headerTitle.Position = UDim2.fromOffset(20, 19)
+		V.Motion.To(headerTitle, { Position = UDim2.fromOffset(20, 14) }, 0.4, V.Motion.Quint, Enum.EasingDirection.Out, 0.06 + delayTime)
+	end
+
+	local function revealWindow(delayTime)
+		if window.Destroyed then
+			return
+		end
+		-- The user can hide the window while the intro is up; the reveal must not
+		-- override that choice (and the toggle key is ignored during the splash).
+		if not window.Visible then
+			container.Visible = false
+			return
+		end
+		-- TweenInfo delays are not scaled by the motion speed, so scale the
+		-- hand-off here to keep it proportional to the faster fade.
+		local scaled = delayTime and delayTime > 0 and V.Motion.Duration(delayTime) or 0
+		applyVisible(true, false, scaled)
+		playEntrance(scaled)
+	end
+
 	-- ── toggle key ─────────────────────────────────────────────────────────
 	if options.ToggleKey then
 		V.Connect(V.Services.UserInputService.InputBegan, function(input, processed)
@@ -3319,6 +3824,11 @@ function V.CreateWindow(first, second)
 				return
 			end
 			if input.KeyCode == options.ToggleKey then
+				-- During the intro this key is also a skip; hiding the window here
+				-- would leave the reveal with nothing to show.
+				if V.Splash.Active then
+					return
+				end
 				window:SetVisible(not window.Visible)
 			end
 		end)
@@ -3339,10 +3849,27 @@ function V.CreateWindow(first, second)
 			V.CloseAllPopups()
 		end
 
+		local previous = self.SelectedTab
+		local canCrossfade = V.Motion.Enabled
+			and tab.PageGroup ~= nil
+			and previous ~= nil and previous ~= tab
+			and previous.PageGroup ~= nil
+
 		for _, other in ipairs(self.Tabs) do
 			other.Selected = (other == tab)
 			if other.Page then
-				other.Page.Visible = other.Selected
+				if other.PageGroup then
+					if other == tab then
+						setPageShown(other, true)
+						other.PageGroup.ZIndex = 2
+					elseif other == previous and canCrossfade then
+						other.Page.Visible = true
+					else
+						setPageShown(other, false)
+					end
+				else
+					other.Page.Visible = other.Selected
+				end
 			end
 			if other.RefreshColors then
 				other.RefreshColors()
@@ -3350,6 +3877,8 @@ function V.CreateWindow(first, second)
 		end
 
 		self.SelectedTab = tab
+		updateTabPip(tab, not self.PipShown)
+		self.PipShown = true
 		if self.HeaderTitle then
 			self.HeaderTitle.Text = tab.Title
 			self.HeaderSubtitle.Text = tab.Desc or ""
@@ -3364,6 +3893,24 @@ function V.CreateWindow(first, second)
 		end
 		if tab.Page then
 			tab.Page.CanvasPosition = tab.Page.CanvasPosition
+			if canCrossfade then
+				-- Fade the new page in over the old one, then take the old page out
+				-- of the render tree. A token keeps rapid switches from hiding the
+				-- page that ended up last.
+				local token = (self.PageToken or 0) + 1
+				self.PageToken = token
+				tab.PageGroup.GroupTransparency = 1
+				tab.PageGroup.ZIndex = 2
+				previous.PageGroup.ZIndex = 1
+				V.Motion.To(tab.PageGroup, { GroupTransparency = 0 }, 0.24)
+				V.Motion.To(previous.PageGroup, { GroupTransparency = 1 }, 0.2, V.Motion.Soft, Enum.EasingDirection.In)
+				V.Motion.After(0.26, function()
+					if self.PageToken == token and self.SelectedTab ~= previous then
+						previous.PageGroup.Visible = false
+						previous.PageGroup.GroupTransparency = 0
+					end
+				end)
+			end
 			if V.Motion.Enabled then
 				tab.Page.Position = UDim2.fromOffset(0, 10)
 				V.Motion.To(tab.Page, { Position = UDim2.fromOffset(0, 0) }, 0.24)
@@ -3402,13 +3949,21 @@ function V.CreateWindow(first, second)
 			return self
 		end
 		self.Minimized = minimized
+		if self.MinimizeButton then
+			self.MinimizeButton.Text = minimized and "+" or "—"
+		end
+		if self.ResizeGrip then
+			self.ResizeGrip.Visible = not minimized
+		end
 		if minimized then
 			self.RestoreSize = Vector2.new(container.Size.X.Offset, container.Size.Y.Offset)
 
 			V.Util.Tween(container, { Size = UDim2.fromOffset(self.RestoreSize.X, V.Layout.HeaderHeight + 12) }, 0.2)
 			sidebar.Visible = false
 			for _, tab in ipairs(self.Tabs) do
-				if tab.Page then
+				if self.SetPageShown then
+					self.SetPageShown(tab, false)
+				elseif tab.Page then
 					tab.Page.Visible = false
 				end
 			end
@@ -3423,11 +3978,15 @@ function V.CreateWindow(first, second)
 			end
 			sidebar.Visible = true
 			V.Util.Tween(content, {
-				Position = UDim2.new(0, V.Layout.SidebarWidth + 12, 0, 0),
-				Size = UDim2.new(1, -(V.Layout.SidebarWidth + 12), 1, 0),
+				Position = UDim2.new(0, V.Layout.SidebarWidth + 8, 0, 0),
+				Size = UDim2.new(1, -(V.Layout.SidebarWidth + 8), 1, 0),
 			}, 0.2)
 			if self.SelectedTab and self.SelectedTab.Page then
-				self.SelectedTab.Page.Visible = true
+				if self.SetPageShown then
+					self.SetPageShown(self.SelectedTab, true)
+				else
+					self.SelectedTab.Page.Visible = true
+				end
 			end
 		end
 		return self
@@ -3558,6 +4117,16 @@ function V.CreateWindow(first, second)
 	V.Connect(searchInput.FocusLost, function()
 		V.Util.Tween(searchStroke, { Color = V.Theme.Colors.Outline, Transparency = 0.35 }, 0.12)
 	end)
+	-- Escape clears the search and hands keyboard focus back to the game.
+	V.Connect(V.Services.UserInputService.InputBegan, function(input, processed)
+		if processed then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.Escape and searchInput:IsFocused() then
+			searchInput.Text = ""
+			searchInput:ReleaseFocus()
+		end
+	end)
 
 	-- first tab
 	if #window.Tabs > 0 then
@@ -3568,19 +4137,15 @@ function V.CreateWindow(first, second)
 	end
 
 	-- auto-build the settings tab when asked
-		-- One UIScale drives the entrance and every later show/hide, so the menu
+	-- One UIScale drives the entrance and every later show/hide, so the menu
 	-- grows out of its own centre rather than popping into place.
 	local openScale = V.Util.New("UIScale", { Name = "VoodooOpenScale", Scale = 0.94 })
 	openScale.Parent = container
 	window.OpenScale = openScale
-	V.Motion.To(openScale, { Scale = 1 }, 0.26, V.Motion.Pop)
 
 	if options.SettingsTab then
 		window:SettingsTab(options.SettingsTabOptions)
 	end
-
-	applyVisible(true, true)
-	V.State.Loaded = true
 
 	-- Re-apply per-tab text colours after a theme switch (they are tweened on
 	-- selection, so the raw theme binding alone would lose the active state).
@@ -3594,7 +4159,29 @@ function V.CreateWindow(first, second)
 		end)
 	end
 
+	-- End the window-owned capture before the intro starts: its skip listeners
+	-- belong to the splash, not the window, so destroying the window during the
+	-- intro cannot strand a modal overlay on screen.
 	V.EndConnectionCapture(_capture, window)
+
+	-- Build behind the intro: the window only animates in when the splash
+	-- starts leaving, so both transitions never run at the same time.
+	local wantsSplash = options.Splash
+	if wantsSplash == nil then
+		wantsSplash = V.Splash.Enabled
+	end
+	if wantsSplash and V.Splash.Play then
+		window.Visible = true
+		container.Visible = false
+		V.Splash.Play(function()
+			-- Start the entrance a beat into the splash fade, so it is seen.
+			revealWindow(0.16)
+		end)
+	else
+		revealWindow(0)
+	end
+	V.State.Loaded = true
+
 	return window
 end
 
@@ -3803,7 +4390,11 @@ function V.Search(window, query)
 	if query == "" then
 		window.SearchPage.Visible = false
 		if window.SelectedTab and window.SelectedTab.Page then
-			window.SelectedTab.Page.Visible = true
+			if window.SetPageShown then
+				window.SetPageShown(window.SelectedTab, true)
+			else
+				window.SelectedTab.Page.Visible = true
+			end
 			if window.HeaderTitle then
 				window.HeaderTitle.Text = window.SelectedTab.Title
 				window.HeaderSubtitle.Text = window.SelectedTab.Desc or ""
@@ -3821,7 +4412,9 @@ function V.Search(window, query)
 		V.Motion.To(window.SearchPage, { Position = UDim2.fromOffset(0, 0) }, 0.18, V.Motion.Soft)
 	end
 	for _, tab in ipairs(window.Tabs) do
-		if tab.Page then
+		if window.SetPageShown then
+			window.SetPageShown(tab, false)
+		elseif tab.Page then
 			tab.Page.Visible = false
 		end
 	end
@@ -4319,6 +4912,7 @@ function V.CreateSection(parent, first, second)
 		self.Collapsed = collapsed
 		if self.Chevron then
 			self.Chevron.Text = collapsed and "▸" or "▾"
+			V.Motion.Pop(self.Chevron, 0.8, 0.18)
 		end
 		if self.HeaderFrame then
 			self.HeaderFrame.Visible = true
@@ -5594,6 +6188,9 @@ V.Elements.Toggle = function(container, first, second, third)
 		if element.Destroyed then
 			return
 		end
+		-- A quick squeeze on the whole switch, so a click has weight even before
+		-- the knob finishes its travel.
+		V.Motion.Pop(switch, 0.93, 0.2)
 		element:Toggle(false)
 	end
 
@@ -8716,6 +9313,34 @@ function V.PumpNotifications()
 	end
 end
 
+-- One owner for the five-card cap: builds now when a slot is free, otherwise
+-- holds the builder in the overflow queue. Shared by Notify and the splash.
+function V.DeliverNotification(build)
+	if #V.ActiveNotifications < V.MaxNotifications then
+		pcall(build)
+		return true
+	end
+	table.insert(V.NotificationQueue, build)
+	return false
+end
+
+-- Handle for a notification that is waiting rather than on screen, so its
+-- :Close() can find it in the splash hold or the overflow queue.
+local function queuedHandle(build)
+	return {
+		Queued = true,
+		Close = function()
+			for _, list in ipairs({ V.NotificationQueue, V.Splash.Waiting }) do
+				for index = #list, 1, -1 do
+					if list[index] == build then
+						table.remove(list, index)
+					end
+				end
+			end
+		end,
+	}
+end
+
 -- ── notification ───────────────────────────────────────────────────────────
 
 function V.Notify(first, second, third)
@@ -8769,11 +9394,21 @@ function V.Notify(first, second, third)
 		frame.Active = true
 		frame.ZIndex = 401
 		V.NotificationCounter = V.NotificationCounter + 1
-		frame.LayoutOrder = -V.NotificationCounter
 		V.Util.Corner(frame, 8)
 		V.BindTheme(frame, "BackgroundColor3", "Panel")
 		V.Util.Stroke(frame, V.Theme.Colors.Outline, 1, 0.2)
-		frame.Parent = layer
+
+		-- The list layout owns the holder's Position, so the card slides inside
+		-- it: it can animate in from the right without fighting the layout.
+		local holder = V.Util.New("Frame", {
+			Name = "NotificationHolder",
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Size = UDim2.fromOffset(300, math.floor(height)),
+			LayoutOrder = -V.NotificationCounter,
+		})
+		holder.Parent = layer
+		frame.Parent = holder
 
 		if pcall(function()
 				frame.GroupTransparency = 1
@@ -8922,9 +9557,10 @@ function V.Notify(first, second, third)
 				V.Motion.To(motionScale, { Scale = 0.94 }, 0.16, V.Motion.Soft, Enum.EasingDirection.In)
 			end
 			V.Motion.To(frame, { BackgroundTransparency = 0.4 }, 0.16)
+			V.Motion.To(frame, { Position = UDim2.fromOffset(14, 0) }, 0.16, V.Motion.Soft, Enum.EasingDirection.In)
 			V.Motion.After(0.2, function()
 				pcall(function()
-					frame:Destroy()
+					holder:Destroy()
 				end)
 				V.PumpNotifications()
 			end)
@@ -8962,6 +9598,7 @@ function V.Notify(first, second, third)
 						notification.ProgressTween:Pause()
 					end)
 				end
+				V.Motion.To(V.Motion.ScaleOf(frame), { Scale = 1.015 }, 0.18, V.Motion.Pop)
 			end)
 			V.Connect(frame.MouseLeave, function()
 				if notification.ProgressTween then
@@ -8969,13 +9606,16 @@ function V.Notify(first, second, third)
 						notification.ProgressTween:Play()
 					end)
 				end
+				V.Motion.To(V.Motion.ScaleOf(frame), { Scale = 1 }, 0.16)
 			end)
 		else
 			progressTrack.Visible = false
 		end
 
-		-- entrance. The notification layer uses a UIListLayout, which owns
-		-- Position, so the motion comes from a scale + group fade instead.
+		-- entrance: the card slides in from the right inside its holder while it
+		-- fades and springs to full scale.
+		frame.Position = UDim2.fromOffset(16, 0)
+		V.Motion.To(frame, { Position = UDim2.fromOffset(0, 0) }, 0.26, V.Motion.Quint)
 		V.Motion.Pop(frame, 0.96, 0.22)
 		local groupOk = pcall(function()
 			frame.GroupTransparency = 1
@@ -8989,21 +9629,16 @@ function V.Notify(first, second, third)
 		return notification
 	end
 
-	if #V.ActiveNotifications >= V.MaxNotifications then
-		table.insert(V.NotificationQueue, build)
-		return {
-			Queued = true,
-			Close = function()
-				for index = #V.NotificationQueue, 1, -1 do
-					if V.NotificationQueue[index] == build then
-						table.remove(V.NotificationQueue, index)
-					end
-				end
-			end,
-		}
+	-- A toast fired during the intro would otherwise tick away behind it; hold
+	-- it until the splash leaves instead.
+	if V.Splash and V.Splash.Queue and V.Splash.Queue(build) then
+		return queuedHandle(build)
 	end
 
-	build()
+	if not V.DeliverNotification(build) then
+		return queuedHandle(build)
+	end
+
 	return created
 end
 
@@ -9808,6 +10443,7 @@ function V.BuildSettingsTab(window, options)
 		Title = options.Title or "Settings",
 		Icon = options.Icon or "settings",
 		Desc = options.Desc or "Interface and configuration",
+		IsSettingsTab = true,
 	})
 
 	local interface = tab:Section({ Title = "Interface" })
@@ -9857,6 +10493,24 @@ function V.BuildSettingsTab(window, options)
 		NoFlag = true,
 		Callback = function(state)
 			V.SetAnimations(state)
+		end,
+	})
+
+	interface:Toggle({
+		Title = "Startup Intro",
+		Desc = "Play the VoodooLibrary splash on the next launch",
+		Default = V.Splash.Enabled,
+		NoFlag = true,
+		Callback = function(state)
+			V.SetSplash(state)
+		end,
+	})
+
+	interface:Button({
+		Title = "Replay Intro",
+		Desc = "Play the splash animation again",
+		Callback = function()
+			V.Splash.Play(nil, true)
 		end,
 	})
 
@@ -10124,6 +10778,7 @@ Library.Keybinds = V.Keybinds
 Library.Windows = V.Windows
 Library.Icons = V.Icons
 Library.Motion = V.Motion
+Library.Splash = V.Splash
 Library.State = V.State
 Library.ConfigFolder = V.ConfigFolder
 
@@ -10254,6 +10909,20 @@ end
 function Library:SetKeybindList(enabled)
 	V.SetKeybindListVisible(enabled)
 end
+
+function Library:SetSplash(enabled)
+	return V.SetSplash(enabled)
+end
+
+function Library:SetSplashText(title, subtitle)
+	V.SetSplashText(title, subtitle)
+end
+
+function Library:PlaySplash(callback)
+	V.Splash.Play(callback, true)
+end
+
+Library.ShowSplash = Library.PlaySplash
 
 function Library:ToggleKeybindList()
 	V.ToggleKeybindList()
@@ -10455,6 +11124,10 @@ function V.Unload()
 	V.State.BlurEnabled = false
 	V.ListeningKeybind = nil
 	V.TooltipFollowerInstalled = false
+	V.Splash.Active = false
+	V.Splash.Waiting = {}
+	V.Splash.Frame = nil
+	V.Splash.Finish = nil
 
 	if getgenv then
 		pcall(function()

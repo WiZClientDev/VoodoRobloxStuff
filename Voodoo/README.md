@@ -4,9 +4,10 @@ A complete, self-contained Roblox interface library in one file. Dark glass
 styling, a sidebar with an accent tab indicator, floating dropdowns, HSV colour
 picker, keybind manager, notifications, dialogs, configurations and a built-in
 settings tab. No external UI dependency, no `loadstring` chain, no Drawing API —
-every pixel is an `Instance.new`. Windows grow in, tabs slide over, popups
-spring, accordions fold and notifications fade, all from one motion table that
-you can slow down or switch off in a single call.
+every pixel is an `Instance.new`. A startup splash hands off to the window
+growing in, tab pages crossfade, popups spring, accordions fold and
+notifications slide in, all from one motion table that you can slow down or
+switch off in a single call.
 
 ```
 Voodoo.lua     the library (one file, returns Library)
@@ -50,13 +51,14 @@ already-loaded Voodoo before trying its URL.
 ```lua
 local Window = Library:Window({
     Title = "VOODOO",
-    Subtitle = "v1.2.0",
+    Subtitle = "v1.3.0",
     Icon = "rbxassetid://0",          -- optional
     Theme = "Voodoo",                  -- see Library.ThemeOrder
     Accent = Color3.fromRGB(139, 92, 246),
     Size = UDim2.fromOffset(760, 520),
     ToggleKey = Enum.KeyCode.RightShift,
     SettingsTab = true,                -- build the ready-made settings tab
+    Splash = true,                     -- startup intro (default: on)
     MinSize = Vector2.new(470, 300),
     MaxSize = Vector2.new(1400, 1000),
     User = { Name = "you", Tag = "premium" },
@@ -78,6 +80,26 @@ The positional form `Library:Window("Title", "Subtitle")` works too.
 | `Window:Notify(options)` / `:Dialog(options)` | shortcuts to the library API |
 | `Window:SaveConfig(name)` / `:LoadConfig(name)` | shortcuts |
 | `Window:Destroy()` | close this window |
+
+## Startup intro
+
+The first window opens behind a short full-screen splash: a V-mark, the
+`VoodooLibrary` wordmark, `By Nubbihax` underneath and a progress bar that fills
+before the menu grows in underneath it. It plays once per load (with animations
+off it holds as a static card instead of animating) and never eats
+notifications — anything sent while it is up is built when it leaves, subject to
+the usual five-card cap.
+
+```lua
+Library:PlaySplash()                        -- replay it (also ShowSplash)
+Library:SetSplash(false)                    -- turn it off for this load
+Library:SetSplashText("MyHub", "By me")     -- change the wordmark and byline
+Library.Splash.Duration = 3.2               -- seconds before it starts leaving
+```
+
+Pass `Splash = false` on a single window to skip it there. Click anywhere or
+press any key to skip immediately. The built-in settings tab has a **Startup
+Intro** switch and a **Replay Intro** button.
 
 ## Tabs and containers
 
@@ -252,8 +274,10 @@ Library:AddTheme("Mine", colors)    Library:SetAccent(color)
 Library:SetScale(1.1)               Library:GetScale()
 Library:SetAnimations(true)         Library:GetAnimations()
 Library:ToggleAnimations()          Library:SetAnimationSpeed(1)
-Library:SetBlur(true)               Library:SetWatermark(true)
-Library:SetKeybindList(true)        Library:ToggleKeybindList()
+Library:SetBlur(true)              Library:SetWatermark(true)
+Library:SetKeybindList(true)       Library:ToggleKeybindList()
+Library:PlaySplash(fn)             Library:SetSplash(true)
+Library:SetSplashText("Hub", "By me")
 
 Library:Get("walk_speed")           Library:Set("walk_speed", 32)
 Library:GetElement("walk_speed")    Library:GetElements()
@@ -270,9 +294,10 @@ top-right corner, pause their timer on hover and queue beyond five.
 
 ## Motion
 
-Every transition in the library — window show/hide, tab switches, dropdown and
-colour popups, dialogs, notifications, tooltips, section accordions, toggle
-knobs, slider fills, button ripples — runs through one shared table:
+Every transition in the library — the startup splash, window entrance and
+show/hide, tab indicator slides and page crossfades, dropdown and colour popups,
+dialogs, notifications, tooltips, section accordions, toggle knobs, slider
+fills, button ripples — runs through one shared table:
 
 ```lua
 Library:SetAnimations(false)      -- instant: final values applied immediately
@@ -325,6 +350,10 @@ state, window size and window position (re-clamped to the screen on load).
 * Callbacks run in `pcall`; an error is printed and shown as a notification,
   never breaking the UI.
 * `RightShift` toggles the window by default; clicking the ✖ closes it.
+* The first tab you create takes the opening selection from the built-in
+  Settings tab, so the menu opens on your page, not on Settings.
+* The startup splash can be skipped with a click or any key, and replays from
+  Settings → Interface → Replay Intro.
 * Drag the title bar to move the window, drag the ◢ corner to resize.
 * Section headers fold their card with an accordion animation; click the ▾.
 * The sidebar search filters every tab and flagged element; results jump to the
