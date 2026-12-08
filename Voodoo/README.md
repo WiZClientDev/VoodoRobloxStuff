@@ -77,8 +77,8 @@ The positional form `Library:Window("Title", "Subtitle")` works too.
 | `Window:Minimize(bool)` | collapse to the title bar |
 | `Window:ToggleMaximize()` / `:Maximize(bool)` | fill the screen, then restore |
 | `Window:SetTitle(title, subtitle)` | update the header/sidebar text |
-| `Window:SetSize(width, height)` | resize from code, clamped to MinSize/MaxSize |
-| `Window:SetPosition(x, y)` | move by centre offset, kept on screen |
+| `Window:SetSize(width, height)` | resize from code, clamped to MinSize/MaxSize; stored while collapsed or maximized |
+| `Window:SetPosition(x, y)` | move by centre offset, kept on screen; stored while maximized |
 | `Window:SetAccent(color)` / `:SetTheme(name)` | change the palette |
 | `Window:Search(text)` | programmatic search |
 | `Window:SettingsTab()` | build the settings tab on demand |

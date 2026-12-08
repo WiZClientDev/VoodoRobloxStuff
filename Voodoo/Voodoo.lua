@@ -2690,6 +2690,14 @@ local function normalizeWindowOptions(first, second)
 	options.Size = options.Size or UDim2.fromOffset(800, 540)
 	options.MinSize = options.MinSize or Vector2.new(600, 420)
 	options.MaxSize = options.MaxSize or Vector2.new(1620, 1120)
+	-- A maximum smaller than the minimum would invert every clamp that folds
+	-- the two together. Put the pair in order instead of refusing the window.
+	local minX = math.min(options.MinSize.X, options.MaxSize.X)
+	local minY = math.min(options.MinSize.Y, options.MaxSize.Y)
+	local maxX = math.max(options.MinSize.X, options.MaxSize.X)
+	local maxY = math.max(options.MinSize.Y, options.MaxSize.Y)
+	options.MinSize = Vector2.new(minX, minY)
+	options.MaxSize = Vector2.new(maxX, maxY)
 	options.ToggleKey = options.ToggleKey
 	options.MouseIcon = (options.MouseIcon ~= false)
 	options.User = options.User or {}
@@ -3089,15 +3097,32 @@ function V.CreateWindow(first, second)
 		return Vector2.new(math.max(1, viewport.X) / scale, math.max(1, viewport.Y) / scale)
 	end
 
+	-- One place for the legal size of this window: MinSize/MaxSize folded into
+	-- the current viewport. Every runtime resize goes through it.
+	local function clampSize(width, height)
+		local viewport = viewportSize()
+		local maxWidth = math.max(160, math.min(options.MaxSize.X, viewport.X))
+		local maxHeight = math.max(120, math.min(options.MaxSize.Y, viewport.Y))
+		local minWidth = math.min(options.MinSize.X, maxWidth)
+		local minHeight = math.min(options.MinSize.Y, maxHeight)
+		width = V.Util.Clamp(tonumber(width) or container.Size.X.Offset, minWidth, maxWidth)
+		height = V.Util.Clamp(tonumber(height) or container.Size.Y.Offset, minHeight, maxHeight)
+		return math.floor(width), math.floor(height)
+	end
+
 	local function fitWindowToViewport()
 		local viewport = viewportSize()
 		local width = container.Size.X.Offset + container.Size.X.Scale * viewport.X
 		local height = container.Size.Y.Offset + container.Size.Y.Scale * viewport.Y
-		local maxWidth = math.max(260, viewport.X - 24)
-		local maxHeight = math.max(180, viewport.Y - 24)
-		width = V.Util.Clamp(width, math.min(260, maxWidth), maxWidth)
-		height = V.Util.Clamp(height, math.min(180, maxHeight), maxHeight)
-		container.Size = UDim2.fromOffset(math.floor(width), math.floor(height))
+		-- Fold the window's own MinSize/MaxSize in first, so a default or custom
+		-- size outside that range is brought into it at creation too, then keep
+		-- the 24 px margin from the screen edge.
+		width, height = clampSize(width, height)
+		local maxWidth = math.max(160, viewport.X - 24)
+		local maxHeight = math.max(120, viewport.Y - 24)
+		width = math.min(width, maxWidth)
+		height = math.min(height, maxHeight)
+		container.Size = UDim2.fromOffset(width, height)
 	end
 
 	local function clampWindowPosition(overrideWidth, overrideHeight)
@@ -4249,10 +4274,14 @@ function V.CreateWindow(first, second)
 			self.SearchPage.Visible = false
 		else
 			if self.RestoreSize then
-				V.Util.Tween(container, { Size = UDim2.fromOffset(self.RestoreSize.X, self.RestoreSize.Y) }, 0.2)
+				-- The viewport may have shrunk since the window was collapsed, so the
+				-- stored size is re-clamped before it comes back.
+				local width, height = clampSize(self.RestoreSize.X, self.RestoreSize.Y)
+				self.RestoreSize = Vector2.new(width, height)
+				V.Util.Tween(container, { Size = UDim2.fromOffset(width, height) }, 0.2)
 				-- The clamp during the collapsed state used the title-bar height, so
 				-- restoring the full height can leave the window below the screen.
-				clampWindowPosition(self.RestoreSize.X, self.RestoreSize.Y)
+				clampWindowPosition(width, height)
 			end
 			sidebar.Visible = true
 			V.Util.Tween(content, {
@@ -4297,7 +4326,24 @@ function V.CreateWindow(first, second)
 		else
 			self.Maximized = false
 			local size = self.MaxRestoreSize
+			-- A viewport that shrank while the window was maximized would restore
+			-- a size wider or taller than the screen; clamp it and the position
+			-- together, and keep the corrected values for the next toggle.
+			if size then
+				local width, height = clampSize(size.X, size.Y)
+				size = Vector2.new(width, height)
+				self.MaxRestoreSize = size
+			end
 			local position = self.MaxRestorePosition
+			if size and position then
+				local viewport = viewportSize()
+				local limitX = math.max(0, (viewport.X - size.X) / 2)
+				local limitY = math.max(0, (viewport.Y - size.Y) / 2)
+				position = Vector2.new(
+					V.Util.Clamp(position.X, -limitX, limitX),
+					V.Util.Clamp(position.Y, -limitY, limitY))
+				self.MaxRestorePosition = position
+			end
 			if V.Motion.Enabled then
 				if size then
 					V.Motion.To(container, { Size = UDim2.fromOffset(size.X, size.Y) }, 0.28, V.Motion.Quint)
@@ -4355,12 +4401,7 @@ function V.CreateWindow(first, second)
 	-- frame never disagree.
 	function window:SetSize(width, height)
 		local viewport = viewportSize()
-		local maxWidth = math.min(options.MaxSize.X, viewport.X)
-		local maxHeight = math.min(options.MaxSize.Y, viewport.Y)
-		width = math.floor(V.Util.Clamp(tonumber(width) or container.Size.X.Offset,
-			math.min(options.MinSize.X, maxWidth), maxWidth))
-		height = math.floor(V.Util.Clamp(tonumber(height) or container.Size.Y.Offset,
-			math.min(options.MinSize.Y, maxHeight), maxHeight))
+		width, height = clampSize(width, height)
 		if self.Maximized then
 			self.MaxRestoreSize = Vector2.new(width, height)
 			-- The restore position has to stay legal for the new size.
@@ -4388,7 +4429,15 @@ function V.CreateWindow(first, second)
 	function window:SetPosition(x, y)
 		local target = Vector2.new(math.floor(tonumber(x) or 0), math.floor(tonumber(y) or 0))
 		if self.Maximized then
-			self.MaxRestorePosition = target
+			-- Store the position the window returns to, already clamped for the
+			-- stored restore size, so it cannot come back off-screen.
+			local size = self.MaxRestoreSize or Vector2.new(container.Size.X.Offset, container.Size.Y.Offset)
+			local viewport = viewportSize()
+			local limitX = math.max(0, (viewport.X - size.X) / 2)
+			local limitY = math.max(0, (viewport.Y - size.Y) / 2)
+			self.MaxRestorePosition = Vector2.new(
+				V.Util.Clamp(target.X, -limitX, limitX),
+				V.Util.Clamp(target.Y, -limitY, limitY))
 			return self
 		end
 		container.Position = UDim2.new(0.5, target.X, 0.5, target.Y)
@@ -4522,12 +4571,12 @@ function V.CreateWindow(first, second)
 		end
 		-- Several windows can be open: the topmost one owns the shortcut, so
 		-- focus never lands on a window hidden behind another.
+		-- V.Windows is kept in draw order, so the last visible entry is the one
+		-- on top. Index is not monotonic: it is reused after a destroy.
 		local target
 		for _, candidate in ipairs(V.Windows) do
 			if candidate.Visible and not candidate.Minimized and not candidate.Destroyed then
-				if not target or candidate.Index > target.Index then
-					target = candidate
-				end
+				target = candidate
 			end
 		end
 		if target == window then
@@ -6140,7 +6189,8 @@ V.Elements.Button = function(container, first, second)
 	button.Parent = rowFrame
 
 	if style == "Ghost" then
-		V.Util.Stroke(button, V.Theme.Colors.Outline, 1, 0.2)
+		local stroke = V.Util.Stroke(button, V.Theme.Colors.Outline, 1, 0.2)
+		V.BindTheme(stroke, "Color", "Outline")
 	elseif style ~= "Default" or options.Color then
 		-- A lit top edge on the filled styles, so a primary button does not read
 		-- as a flat rectangle.
@@ -7079,6 +7129,7 @@ V.Elements.Slider = function(container, first, second, third, fourth, fifth)
 		if self.Max < self.Min then
 			self.Min, self.Max = self.Max, self.Min
 		end
+		self._displayDecimals = nil
 		self:Set(self.Value, true)
 		return self
 	end
