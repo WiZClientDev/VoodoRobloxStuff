@@ -3,9 +3,10 @@
 		V O O D O O   —   a complete, self-contained Roblox UI library
 	═══════════════════════════════════════════════════════════════════════════
 
-	Version : 1.4.0
-	Style   : Voodoo — dark glass, sliding tab indicator, dense rows, floating
-	          dropdowns, HSV colour picker, configs, keybind manager.
+	Version : 1.5.0
+	Style   : Voodoo — dark glass, sliding tab indicator, dense rows, accent
+	          button styles, floating dropdowns, HSV colour picker, configs,
+	          keybind manager.
 	Motion  : a startup splash, window entrance, page crossfades, popups,
 	          dialogs, notifications, accordion and element transitions all run
 	          on one shared motion table; Library:SetAnimations(false) applies
@@ -18,7 +19,7 @@
 
 		local Window = Library:Window({
 			Title = "VOODOO",
-			Subtitle = "v1.4.0 — made by you",
+			Subtitle = "v1.5.0 — made by you",
 			Icon = "rbxassetid://0",
 			ToggleKey = Enum.KeyCode.RightShift,
 			Theme = "Voodoo",                 -- see Library.Themes
@@ -66,8 +67,8 @@
 local V = {}
 
 V.Name = "Voodoo"
-V.Version = "1.4.0"
-V.Build = "2026.12.07"
+V.Version = "1.5.0"
+V.Build = "2026.12.08"
 V.Debug = false
 
 V.Elements = {}        -- element factory functions, filled in by later sections
@@ -2231,6 +2232,7 @@ V.Layout = {
 	TabTileSize = 26,
 	TabPipHeight = 18,
 	DragThreshold = 4,
+	SnapDistance = 12,
 }
 
 -- Builds a glyph label or an image label depending on the icon string.
@@ -2270,6 +2272,23 @@ function V.MakeIcon(icon, size, parent)
 		instance.Parent = parent
 	end
 	return instance
+end
+
+-- A white-to-grey sheen multiplied over whatever colour an instance already
+-- has. Because a UIGradient multiplies the background colour instead of
+-- replacing it, the surface follows the theme on its own: an accent chip gains
+-- a lit top edge on every palette, and a restyle never needs a hook.
+function V.Sheen(instance, rotation, strength)
+	local tint = math.floor(255 * (1 - V.Util.Clamp(strength or 0.22, 0, 0.9)))
+	local gradient = V.Util.New("UIGradient", {
+		Name = "Sheen",
+		Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(tint, tint, tint)),
+		Rotation = rotation or 90,
+	})
+	if not instance:FindFirstChild("Sheen") then
+		gradient.Parent = instance
+	end
+	return gradient
 end
 
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -2874,6 +2893,7 @@ local function createTab(window, first, second)
 		V.Util.Corner(tile, 7)
 		V.BindTheme(tile, "BackgroundColor3", "Hover")
 		tile.Parent = button
+		V.Sheen(tile, 90, 0.25)
 		icon.AnchorPoint = Vector2.new(0.5, 0.5)
 		icon.Position = UDim2.fromScale(0.5, 0.5)
 		icon.Parent = tile
@@ -2910,6 +2930,9 @@ local function createTab(window, first, second)
 		V.Util.Tween(label, {
 			TextColor3 = active and V.Theme.Colors.Text or V.Theme.Colors.Muted,
 		}, 0.13)
+		-- The selected label gains weight as well as colour, so the active row
+		-- reads at a glance before the rail has even moved.
+		label.Font = active and V.FontBold or V.FontMedium
 		if tab.IconLabel then
 			V.Util.Tween(tab.IconLabel, {
 				[tab.IconLabel.ClassName == "ImageLabel" and "ImageColor3" or "TextColor3"] =
@@ -2917,11 +2940,17 @@ local function createTab(window, first, second)
 			}, 0.13)
 		end
 		if tab.IconTile then
+			-- A tinted accent chip instead of a grey one: while the tab is open
+			-- its icon sits in a wash of the theme colour.
 			V.Util.Tween(tab.IconTile, {
-				BackgroundTransparency = active and 0.7 or (hovered and 0.86 or 1),
+				BackgroundColor3 = active and V.Theme.Colors.Accent or V.Theme.Colors.Hover,
+				BackgroundTransparency = active and 0.86 or (hovered and 0.86 or 1),
 			}, 0.16)
 		end
 	end
+	-- The tile is theme-bound to the hover grey, so the accent tint has to be
+	-- re-applied when a palette switch rewrites it.
+	V.Connect(V.ThemeChanged, refreshTabColors)
 
 	V.Connect(button.InputBegan, function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1
@@ -3219,6 +3248,24 @@ function V.CreateWindow(first, second)
 		window.LogoGlyph = glyph
 	end
 	logoIcon.Parent = logoFrame
+	if not options.Icon then
+		-- A soft accent halo under the tile: the mark glows instead of sitting
+		-- flat on the sidebar.
+		local logoGlow = V.Util.New("Frame", {
+			Name = "LogoGlow",
+			BackgroundColor3 = V.Theme.Colors.Accent,
+			BackgroundTransparency = 0.86,
+			BorderSizePixel = 0,
+			Position = UDim2.fromOffset(9, 11),
+			Size = UDim2.fromOffset(48, 48),
+			ZIndex = 0,
+		})
+		V.Util.Corner(logoGlow, 15)
+		V.BindTheme(logoGlow, "BackgroundColor3", "Accent")
+		logoGlow.Parent = logoFrame
+		logoIcon.ZIndex = 2
+		V.Sheen(logoIcon, 90, 0.3)
+	end
 
 	local titleLabel = V.Util.New("TextLabel", {
 		Name = "Title",
@@ -3362,6 +3409,7 @@ function V.CreateWindow(first, second)
 	})
 	V.Util.Corner(tabPip, 2)
 	V.BindTheme(tabPip, "BackgroundColor3", "Accent")
+	V.Sheen(tabPip, 90, 0.35)
 	tabPip.Parent = tabScroll
 	window.TabPip = tabPip
 
@@ -3544,6 +3592,19 @@ function V.CreateWindow(first, second)
 	V.BindTheme(headerDivider, "BackgroundColor3", "Outline")
 	headerDivider.Parent = header
 
+	local headerAccent = V.Util.New("Frame", {
+		Name = "AccentBar",
+		BackgroundColor3 = V.Theme.Colors.Accent,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(11, 20),
+		Size = UDim2.fromOffset(3, 24),
+		ZIndex = 5,
+	})
+	V.Util.Corner(headerAccent, 2)
+	V.BindTheme(headerAccent, "BackgroundColor3", "Accent")
+	V.Sheen(headerAccent, 90, 0.25)
+	headerAccent.Parent = header
+
 	local headerTitle = V.Util.New("TextLabel", {
 		Name = "Title",
 		BackgroundTransparency = 1,
@@ -3666,6 +3727,7 @@ function V.CreateWindow(first, second)
 	window.Sidebar = sidebar
 	window.Content = content
 	window.Header = header
+	window.HeaderAccent = headerAccent
 	window.HeaderTitle = headerTitle
 	window.HeaderSubtitle = headerSubtitle
 
@@ -3768,6 +3830,23 @@ function V.CreateWindow(first, second)
 		local scale = V.State.Scale or 1
 		local newX = startPosition.X + delta.X / scale
 		local newY = startPosition.Y + delta.Y / scale
+		-- Magnetic edges: within a few pixels of a docked position the window
+		-- finishes the trip by itself, so it can sit flush against the screen
+		-- instead of stopping a hand's width short.
+		local viewport = viewportSize()
+		local halfX = math.max(0, (viewport.X - container.Size.X.Offset) / 2)
+		local halfY = math.max(0, (viewport.Y - container.Size.Y.Offset) / 2)
+		local snap = V.Layout.SnapDistance
+		if math.abs(newX - halfX) <= snap then
+			newX = halfX
+		elseif math.abs(newX + halfX) <= snap then
+			newX = -halfX
+		end
+		if math.abs(newY - halfY) <= snap then
+			newY = halfY
+		elseif math.abs(newY + halfY) <= snap then
+			newY = -halfY
+		end
 		container.Position = UDim2.new(0.5, math.floor(newX), 0.5, math.floor(newY))
 		-- A degree of tilt follows the horizontal travel, so the window reads as
 		-- a card being carried rather than a rectangle being snapped.
@@ -4009,6 +4088,14 @@ function V.CreateWindow(first, second)
 	function window:SelectTab(tab)
 		if type(tab) == "number" then
 			tab = self.Tabs[tab]
+		elseif type(tab) == "string" then
+			-- Selecting by title is handy from keybinds and configs.
+			for _, candidate in ipairs(self.Tabs) do
+				if candidate.Title == tab or candidate.Name == tab then
+					tab = candidate
+					break
+				end
+			end
 		end
 		if not tab or tab.Window ~= self then
 			return
@@ -4050,6 +4137,11 @@ function V.CreateWindow(first, second)
 		self.SelectedTab = tab
 		updateTabPip(tab, not self.PipShown)
 		self.PipShown = true
+		if self.HeaderAccent and V.Motion.Enabled then
+			-- The accent bar gives a small kick, so the header acknowledges the
+			-- switch at the same moment the rail slides.
+			V.Motion.Pop(self.HeaderAccent, 1.35, 0.22)
+		end
 		if self.HeaderTitle then
 			self.HeaderTitle.Text = tab.Title
 			self.HeaderSubtitle.Text = tab.Desc or ""
@@ -4245,6 +4337,31 @@ function V.CreateWindow(first, second)
 		return self
 	end
 
+	-- Resize the window from code, clamped to MinSize/MaxSize and the viewport.
+	-- The new size becomes the one a later maximize returns to.
+	function window:SetSize(width, height)
+		local viewport = viewportSize()
+		local maxWidth = math.min(options.MaxSize.X, viewport.X)
+		local maxHeight = math.min(options.MaxSize.Y, viewport.Y)
+		width = V.Util.Clamp(tonumber(width) or container.Size.X.Offset,
+			math.min(options.MinSize.X, maxWidth), maxWidth)
+		height = V.Util.Clamp(tonumber(height) or container.Size.Y.Offset,
+			math.min(options.MinSize.Y, maxHeight), maxHeight)
+		container.Size = UDim2.fromOffset(math.floor(width), math.floor(height))
+		if not self.Maximized then
+			self.RestoreSize = Vector2.new(math.floor(width), math.floor(height))
+		end
+		clampWindowPosition()
+		return self
+	end
+
+	-- Move the window by its centre offset; the clamp keeps it on screen.
+	function window:SetPosition(x, y)
+		container.Position = UDim2.new(0.5, math.floor(tonumber(x) or 0), 0.5, math.floor(tonumber(y) or 0))
+		clampWindowPosition()
+		return self
+	end
+
 	function window:SetAccent(color)
 		V.SetAccent(color)
 		return self
@@ -4356,6 +4473,24 @@ function V.CreateWindow(first, second)
 		if input.KeyCode == Enum.KeyCode.Escape and searchInput:IsFocused() then
 			searchInput.Text = ""
 			searchInput:ReleaseFocus()
+		end
+	end)
+	-- Ctrl+F jumps straight into the search field from anywhere in the menu.
+	V.Connect(V.Services.UserInputService.InputBegan, function(input, processed)
+		if processed or input.KeyCode ~= Enum.KeyCode.F then
+			return
+		end
+		local inputService = V.Services.UserInputService
+		if inputService.GetFocusedTextBox and inputService:GetFocusedTextBox() then
+			return
+		end
+		local control = false
+		pcall(function()
+			control = inputService:IsKeyDown(Enum.KeyCode.LeftControl)
+				or inputService:IsKeyDown(Enum.KeyCode.RightControl)
+		end)
+		if control and window.Visible and not window.Minimized then
+			searchInput:CaptureFocus()
 		end
 	end)
 
@@ -5877,6 +6012,62 @@ V.Elements.Button = function(container, first, second)
 		options.Callback = options.Click
 	end
 
+	-- Style picks a palette role: Default (surface), Accent (primary action),
+	-- Danger (destructive) or Ghost (outline only). An explicit Color still
+	-- wins over every style, so the old API keeps working unchanged.
+	local style = tostring(options.Style or options.Variant or "Default")
+	style = style:sub(1, 1):upper() .. style:sub(2):lower()
+	if style ~= "Accent" and style ~= "Danger" and style ~= "Ghost" then
+		style = "Default"
+	end
+
+	local function palette()
+		local colors = V.Theme.Colors
+		if options.Color then
+			return {
+				base = options.Color,
+				hover = V.Util.Lighten(options.Color, 0.08),
+				text = V.Util.ContrastText(options.Color),
+				idle = 0,
+				hovered = 0,
+			}
+		elseif style == "Accent" then
+			return {
+				base = colors.Accent,
+				hover = V.Util.Lighten(colors.Accent, 0.14),
+				text = V.AccentText(),
+				idle = 0,
+				hovered = 0,
+			}
+		elseif style == "Danger" then
+			return {
+				base = colors.Danger,
+				hover = V.Util.Lighten(colors.Danger, 0.1),
+				text = V.Util.ContrastText(colors.Danger),
+				idle = 0,
+				hovered = 0,
+			}
+		elseif style == "Ghost" then
+			return {
+				base = colors.Panel,
+				hover = colors.Hover,
+				text = colors.Text,
+				idle = 0.7,
+				hovered = 0.45,
+			}
+		end
+		return {
+			base = colors.PanelAlt,
+			hover = V.Util.LerpColor(colors.PanelAlt, colors.Hover, 0.8),
+			text = colors.Text,
+			idle = 0,
+			hovered = 0,
+		}
+	end
+
+	local colors = palette()
+	local hovered = false
+
 	local baseTarget = container.GetRowTarget and container:GetRowTarget() or container
 
 	local hasDesc = options.Desc ~= nil and options.Desc ~= ""
@@ -5892,24 +6083,28 @@ V.Elements.Button = function(container, first, second)
 
 	local button = V.Util.New("TextButton", {
 		Name = "Button",
-		BackgroundColor3 = options.Color or V.Theme.Colors.PanelAlt,
-		BackgroundTransparency = 0,
+		BackgroundColor3 = colors.base,
+		BackgroundTransparency = colors.idle,
 		BorderSizePixel = 0,
 		Position = UDim2.fromOffset(10, 4),
 		Size = UDim2.new(1, -20, 1, -8),
 		Font = V.FontMedium,
 		TextSize = 13,
-		TextColor3 = V.Theme.Colors.Text,
+		TextColor3 = colors.text,
 		Text = "",
 		AutoButtonColor = false,
 		ClipsDescendants = true,
 	})
 	V.Util.Corner(button, 8)
-	if not options.Color then
-		V.BindTheme(button, "BackgroundColor3", "PanelAlt")
-	end
-	V.BindTheme(button, "TextColor3", "Text")
 	button.Parent = rowFrame
+
+	if style == "Ghost" then
+		V.Util.Stroke(button, V.Theme.Colors.Outline, 1, 0.2)
+	elseif style ~= "Default" or options.Color then
+		-- A lit top edge on the filled styles, so a primary button does not read
+		-- as a flat rectangle.
+		V.Sheen(button, 90, 0.2)
+	end
 
 	local label = V.Util.New("TextLabel", {
 		Name = "Label",
@@ -5918,18 +6113,18 @@ V.Elements.Button = function(container, first, second)
 		Size = UDim2.new(1, -24, hasDesc and 17 or 1, hasDesc and 0 or 0),
 		Font = V.FontMedium,
 		TextSize = V.TextSize,
-		TextColor3 = V.Theme.Colors.Text,
+		TextColor3 = colors.text,
 		Text = tostring(title),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 1,
 	})
-	V.BindTheme(label, "TextColor3", "Text")
 	label.Parent = button
 
+	local desc
 	if hasDesc then
 		label.Size = UDim2.new(1, -24, 0, 17)
-		local desc = V.Util.New("TextLabel", {
+		desc = V.Util.New("TextLabel", {
 			Name = "Desc",
 			BackgroundTransparency = 1,
 			Position = UDim2.fromOffset(12, 27),
@@ -5942,12 +6137,21 @@ V.Elements.Button = function(container, first, second)
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			ZIndex = 1,
 		})
-		V.BindTheme(desc, "TextColor3", "Muted")
 		desc.Parent = button
 	end
 
+	-- On a filled style the description sits in a softened version of the label
+	-- colour rather than the muted grey, which would sink into the accent.
+	local function descColor()
+		if style == "Accent" or style == "Danger" or options.Color then
+			return V.Util.LerpColor(colors.text, colors.base, 0.32)
+		end
+		return V.Theme.Colors.Muted
+	end
+
+	local icon
 	if options.Icon then
-		local icon = V.MakeIcon(options.Icon, 14, button)
+		icon = V.MakeIcon(options.Icon, 14, button)
 		if icon then
 			icon.AnchorPoint = Vector2.new(0, 0.5)
 			icon.Position = UDim2.new(0, 10, 0.5, 0)
@@ -5955,15 +6159,31 @@ V.Elements.Button = function(container, first, second)
 			label.Size = UDim2.new(1, -46, label.Size.Y.Scale, label.Size.Y.Offset)
 			if hasDesc then
 				-- keep description aligned under the title
-				for _, child in ipairs(button:GetChildren()) do
-					if child.Name == "Desc" then
-						child.Position = UDim2.fromOffset(32, 27)
-						child.Size = UDim2.new(1, -46, 0, 15)
-					end
-				end
+				desc.Position = UDim2.fromOffset(32, 27)
+				desc.Size = UDim2.new(1, -46, 0, 15)
 			end
 		end
 	end
+
+	local function setIconColor(color)
+		if not icon then
+			return
+		end
+		if icon.ClassName == "ImageLabel" then
+			icon.ImageColor3 = color
+		else
+			icon.TextColor3 = color
+		end
+	end
+
+	local function applyTextColors()
+		label.TextColor3 = colors.text
+		if desc then
+			desc.TextColor3 = descColor()
+		end
+		setIconColor(colors.text)
+	end
+	applyTextColors()
 
 	local element = {
 		Type = "Button",
@@ -5975,34 +6195,44 @@ V.Elements.Button = function(container, first, second)
 		Callback = options.Callback,
 		RowFrame = rowFrame,
 		Object = button,
+		Style = style,
 		Disabled = false,
 		NoSearch = true,
 	}
 
 	-- Click ripple. A small circle grows from the click position and fades.
 	local function ripple(x, y)
-		V.Motion.Ripple(button, x, y, V.Theme.Colors.Text)
+		V.Motion.Ripple(button, x, y, colors.text)
+	end
+
+	local function idleState()
+		V.Motion.To(button, {
+			BackgroundColor3 = colors.base,
+			BackgroundTransparency = colors.idle + (element.Disabled and 0.25 or 0),
+			Position = UDim2.fromOffset(10, 4),
+		}, 0.18)
+	end
+
+	local function hoverState()
+		V.Motion.To(button, {
+			BackgroundColor3 = colors.hover,
+			BackgroundTransparency = colors.hovered,
+			Position = UDim2.fromOffset(10, 3),
+		}, 0.16)
 	end
 
 	V.Connect(button.MouseEnter, function()
+		hovered = true
 		if element.Disabled then
 			return
 		end
-		V.Motion.To(button, { BackgroundTransparency = 0 }, 0.16)
-		-- Two pixels of lift, so the row reads as interactive before it is clicked.
-		V.Motion.To(button, { Position = UDim2.fromOffset(10, 3) }, 0.18)
-		if not options.Color then
-			local hoverColor = V.Util.LerpColor(V.Theme.Colors.PanelAlt, V.Theme.Colors.Hover, 0.8)
-			V.Motion.To(button, { BackgroundColor3 = hoverColor }, 0.16)
-		end
+		-- Two pixels of lift, so the row reads as interactive before it is
+		-- clicked.
+		hoverState()
 	end)
 	V.Connect(button.MouseLeave, function()
-		V.Motion.To(button, { Position = UDim2.fromOffset(10, 4) }, 0.18)
-		if options.Color then
-			V.Motion.To(button, { BackgroundTransparency = 0 }, 0.16)
-		else
-			V.Motion.To(button, { BackgroundColor3 = V.Theme.Colors.PanelAlt, BackgroundTransparency = 0 }, 0.16)
-		end
+		hovered = false
+		idleState()
 	end)
 	V.Connect(button.MouseButton1Down, function()
 		if element.Disabled then
@@ -6011,12 +6241,17 @@ V.Elements.Button = function(container, first, second)
 		local mouse = V.Services.UserInputService:GetMouseLocation()
 		local relative = mouse - button.AbsolutePosition
 		ripple(relative.X, relative.Y)
-		V.Motion.To(button, { Position = UDim2.fromOffset(10, 5), BackgroundTransparency = 0.12 }, 0.08, V.Motion.Soft)
+		V.Motion.To(button, {
+			Position = UDim2.fromOffset(10, 5),
+			BackgroundTransparency = colors.hovered + 0.12,
+		}, 0.08, V.Motion.Soft)
 	end)
 	V.Connect(button.MouseButton1Up, function()
 		V.Motion.To(button, { Position = UDim2.fromOffset(10, 3) }, 0.14, V.Motion.Pop)
-		if not options.Color then
-			V.Motion.To(button, { BackgroundColor3 = V.Theme.Colors.PanelAlt, BackgroundTransparency = 0 }, 0.14)
+		if hovered then
+			hoverState()
+		else
+			idleState()
 		end
 	end)
 	V.Connect(button.MouseButton1Click, function()
@@ -6024,6 +6259,18 @@ V.Elements.Button = function(container, first, second)
 			return
 		end
 		V.Call(element)
+	end)
+
+	-- Switching a theme rewrites every palette role, so a primary button has to
+	-- re-read its colours instead of staying the old accent.
+	V.Connect(V.ThemeChanged, function()
+		colors = palette()
+		applyTextColors()
+		if hovered then
+			hoverState()
+		else
+			idleState()
+		end
 	end)
 
 	function element:SetText(value)
@@ -6038,6 +6285,19 @@ V.Elements.Button = function(container, first, second)
 		self.Disabled = disabled and true or false
 		button.Active = not self.Disabled
 		V.Util.Tween(label, { TextTransparency = self.Disabled and 0.5 or 0 }, 0.12)
+		if desc then
+			V.Util.Tween(desc, { TextTransparency = self.Disabled and 0.6 or 0 }, 0.12)
+		end
+		if self.Disabled then
+			V.Motion.To(button, {
+				BackgroundTransparency = colors.idle + 0.25,
+				Position = UDim2.fromOffset(10, 4),
+			}, 0.12)
+		elseif hovered then
+			hoverState()
+		else
+			idleState()
+		end
 	end
 
 	element.Set = element.SetText
@@ -6049,7 +6309,6 @@ V.Elements.Button = function(container, first, second)
 	V.AttachDestroy(element)
 	return element
 end
-
 -- ── progress bar ───────────────────────────────────────────────────────────
 
 V.Elements.Progress = function(container, first, second)
@@ -6688,7 +6947,11 @@ V.Elements.Slider = function(container, first, second, third, fourth, fifth)
 			local ok, result = pcall(options.Format, value)
 			text = ok and tostring(result) or V.Util.FormatNumber(value, element.Decimals)
 		else
-			text = V.Util.FormatNumber(value, element.Decimals)
+			local decimals = element.Decimals
+			if element._dragStep then
+				decimals = decimalsFor(element._dragStep)
+			end
+			text = V.Util.FormatNumber(value, decimals)
 		end
 		return text .. (element.Suffix ~= "" and element.Suffix or "")
 	end
@@ -6701,6 +6964,32 @@ V.Elements.Slider = function(container, first, second, third, fourth, fifth)
 	end
 
 	local dragging = false
+
+	-- Shift drags in tenths of a step, Ctrl drags in ten-step jumps. The fine
+	-- value survives the release, so a precise setting is not rounded away.
+	local function modifierStep()
+		local inputService = V.Services.UserInputService
+		if not inputService or not inputService.IsKeyDown then
+			return nil
+		end
+		local shift = false
+		pcall(function()
+			shift = inputService:IsKeyDown(Enum.KeyCode.LeftShift)
+				or inputService:IsKeyDown(Enum.KeyCode.RightShift)
+		end)
+		if shift then
+			return element.Step / 10
+		end
+		local control = false
+		pcall(function()
+			control = inputService:IsKeyDown(Enum.KeyCode.LeftControl)
+				or inputService:IsKeyDown(Enum.KeyCode.RightControl)
+		end)
+		if control then
+			return element.Step * 10
+		end
+		return nil
+	end
 
 	local function render(value, animate)
 		local alpha = V.Util.Clamp(alphaOf(value), 0, 1)
@@ -6727,7 +7016,9 @@ V.Elements.Slider = function(container, first, second, third, fourth, fifth)
 			return self
 		end
 		value = V.Util.Clamp(value, self.Min, self.Max)
-		value = V.Util.Round(value, self.Step)
+		-- A modifier drag may quantise more finely (Shift) or more coarsely
+		-- (Ctrl) than the slider's own step.
+		value = V.Util.Round(value, self._dragStep or self.Step)
 		value = V.Util.Clamp(value, self.Min, self.Max)
 		local changed = value ~= self.Value
 		self.Value = value
@@ -6790,6 +7081,7 @@ V.Elements.Slider = function(container, first, second, third, fourth, fifth)
 			dragging = true
 			V.Motion.To(knob, { Size = UDim2.fromOffset(17, 17) }, 0.14, V.Motion.Pop)
 			V.Motion.To(halo, { BackgroundTransparency = 0.62 }, 0.16)
+			element._dragStep = modifierStep()
 			element:Set(valueFromMouse(), false)
 		end
 	end)
@@ -6799,6 +7091,7 @@ V.Elements.Slider = function(container, first, second, third, fourth, fifth)
 		end
 		if input.UserInputType == Enum.UserInputType.MouseMovement
 			or input.UserInputType == Enum.UserInputType.Touch then
+			element._dragStep = modifierStep()
 			element:Set(valueFromMouse(), false)
 		end
 	end)
@@ -6807,9 +7100,19 @@ V.Elements.Slider = function(container, first, second, third, fourth, fifth)
 			or input.UserInputType == Enum.UserInputType.Touch then
 			if dragging then
 				dragging = false
+				local fine = element._dragStep
+				element._dragStep = nil
 				V.Motion.To(knob, { Size = UDim2.fromOffset(14, 14) }, 0.16)
 				V.Motion.To(halo, { BackgroundTransparency = 1 }, 0.22)
-				element:Set(element.Value, false)
+				if fine then
+					-- Keep the fine reading and show enough decimals for it, then
+					-- run the callback one last time without re-quantising.
+					element.Decimals = math.max(element.Decimals, decimalsFor(fine))
+					render(element.Value, false)
+					V.Call(element, element.Value)
+				else
+					element:Set(element.Value, false)
+				end
 			end
 		end
 	end)

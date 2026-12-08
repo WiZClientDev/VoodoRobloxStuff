@@ -23,7 +23,7 @@ local env = (getgenv and getgenv()) or _G
 -- The library build this menu is written against. A cached copy only counts if
 -- it is exactly this version: an older one lacks the current API and would fail
 -- halfway through the build, so it is replaced by the download instead.
-local REQUIRED = "1.4.0"
+local REQUIRED = "1.5.0"
 
 local Library = env.Voodoo
 if Library and Library.Version ~= REQUIRED then
@@ -147,11 +147,13 @@ Welcome:Paragraph({
 	Title = "Voodoo " .. Library.Version,
 	Content = "A complete interface library built only with Instance.new. Everything here is an element you can copy into your own script.",
 })
-Welcome:Label("Toggle the menu with Right Shift.")
+Welcome:Label("Right Shift toggles · Ctrl+F searches · Shift-drag a slider for fine steps.")
 
 Welcome:Button({
 	Title = "Send a notification",
 	Desc = "Top right corner",
+	Style = "Accent",
+	Icon = "bolt",
 	Callback = function()
 		notify("Hello", "This is a notification.", "Success")
 	end,
@@ -160,6 +162,7 @@ Welcome:Button({
 Welcome:Button({
 	Title = "Open a dialog",
 	Desc = "Modal with two buttons",
+	Style = "Ghost",
 	Callback = function()
 		Library:Dialog({
 			Title = "Dialog demo",
@@ -445,6 +448,7 @@ local Configs = Misc:Section({ Title = "Configs" })
 local configName = Configs:Input({ Title = "Config name", Default = "default" })
 Configs:Button({
 	Title = "Save",
+	Style = "Accent",
 	Callback = function()
 		local name = configName and configName:Get() or "default"
 		if Library:SaveConfig(name) then
@@ -466,6 +470,7 @@ Configs:Button({
 })
 Configs:Button({
 	Title = "Delete",
+	Style = "Danger",
 	Callback = function()
 		local name = configName and configName:Get() or "default"
 		Library:DeleteConfig(name)

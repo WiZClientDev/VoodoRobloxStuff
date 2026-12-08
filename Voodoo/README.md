@@ -53,7 +53,7 @@ already-loaded Voodoo before trying its URL.
 ```lua
 local Window = Library:Window({
     Title = "VOODOO",
-    Subtitle = "v1.4.0",
+    Subtitle = "v1.5.0",
     Icon = "rbxassetid://0",          -- optional
     Theme = "Voodoo",                  -- see Library.ThemeOrder
     Accent = Color3.fromRGB(139, 92, 246),
@@ -72,11 +72,13 @@ The positional form `Library:Window("Title", "Subtitle")` works too.
 | Method | Description |
 | --- | --- |
 | `Window:Tab(options)` / `:CreateTab` / `:AddTab` | add a tab |
-| `Window:SelectTab(tabOrIndex)` | switch tabs |
+| `Window:SelectTab(tab)` | switch tabs by object, index or title |
 | `Window:SetVisible(bool)` / `:Toggle()` | show or hide |
 | `Window:Minimize(bool)` | collapse to the title bar |
 | `Window:ToggleMaximize()` / `:Maximize(bool)` | fill the screen, then restore |
 | `Window:SetTitle(title, subtitle)` | update the header/sidebar text |
+| `Window:SetSize(width, height)` | resize from code, clamped to MinSize/MaxSize |
+| `Window:SetPosition(x, y)` | move by centre offset, kept on screen |
 | `Window:SetAccent(color)` / `:SetTheme(name)` | change the palette |
 | `Window:Search(text)` | programmatic search |
 | `Window:SettingsTab()` | build the settings tab on demand |
@@ -169,7 +171,9 @@ Combat:Slider({
 })
 ```
 Click the value box to type an exact number; drag the track or the knob
-otherwise: `:Set(n)`, `:Get()`, `:SetMinMax(min, max)`, `:SetStep(step)`.
+otherwise: `:Set(n)`, `:Get()`, `:SetMinMax(min, max)`, `:SetStep(step)`. Hold
+**Shift** while dragging for tenth-of-a-step precision and **Ctrl** for
+multi-step jumps; the precise value survives the release.
 
 ### Dropdown / MultiDropdown
 
@@ -248,6 +252,9 @@ sixteen presets. Methods: `:Set(color, alpha)`, `:Get()`, `:GetAlpha()`,
 
 ```lua
 Tab:Button({ Title = "Run", Desc = "optional", Icon = nil, Callback = fn })
+Tab:Button({ Title = "Save", Style = "Accent", Icon = "save", Callback = fn })
+Tab:Button({ Title = "Delete", Style = "Danger", Callback = fn })
+Tab:Button({ Title = "Advanced", Style = "Ghost", Callback = fn })
 Tab:Label("small muted text")
 Tab:Paragraph({ Title = "About", Content = "A longer explanation." })
 Tab:Divider("Section name")
@@ -257,6 +264,11 @@ Tab:Progress({ Title = "Loading", Value = 0.4, Text = "40%" })
 Tab:PlayerList({ Title = "Players", Height = 180, Search = true,
                  Callback = function(player) end })
 ```
+
+`Style` picks a palette role: `Default` (surface), `Accent` (the primary action),
+`Danger` (destructive) or `Ghost` (outline only). Filled styles carry a lit top
+edge and follow a later accent change. An explicit `Color` still sets the exact
+background and wins over the style.
 
 `Progress:Set(value, label, silent)` also takes an optional label; a boolean in
 the second position is treated as the silent flag.
@@ -364,12 +376,13 @@ state, window size and window position (re-clamped to the screen on load).
   Settings → Interface → Replay Intro.
 * Drag the title bar, logo, sidebar, user card or the empty part of the tab
   rail to move the window anywhere on screen; a small threshold means a click
-  on a tab still selects it instead of nudging the window. Double-click the
-  title bar to fill the screen and double-click again to restore. Drag the ◢
-  corner to resize.
+  on a tab still selects it instead of nudging the window. Bring the window
+  within a few pixels of an edge and it snaps flush. Double-click the title bar
+  to fill the screen and double-click again to restore. Drag the ◢ corner to
+  resize.
 * Section headers fold their card with an accordion animation; click the ▾.
 * The sidebar search filters every tab and flagged element; results jump to the
-  element and flash it.
+  element and flash it. **Ctrl+F** jumps into the field, **Escape** clears it.
 * Missing executor functions (`gethui`, `protect_gui`, file IO, clipboard)
   degrade gracefully; the library still loads in plain Studio.
 * `Library:Unload()` removes every GUI, connection, blur effect and global it
