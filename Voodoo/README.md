@@ -67,7 +67,9 @@ local Window = Library:Window({
 })
 ```
 
-The positional form `Library:Window("Title", "Subtitle")` works too.
+The positional form `Library:Window("Title", "Subtitle")` works too. `Size` is
+kept inside `MinSize`/`MaxSize`, and both bounds are folded into the screen on
+small viewports; an inverted pair is put back in order rather than rejected.
 
 | Method | Description |
 | --- | --- |

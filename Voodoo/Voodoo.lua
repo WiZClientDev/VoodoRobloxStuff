@@ -3112,11 +3112,32 @@ function V.CreateWindow(first, second)
 
 	local function fitWindowToViewport()
 		local viewport = viewportSize()
+		-- A collapsed window is a title bar, not a resizable window: forcing
+		-- MinSize here used to turn an 78 px bar into a 420 px empty panel on a
+		-- rotation or a scale change. Only the width follows the viewport.
+		if window.Minimized then
+			local width = math.min(math.max(container.Size.X.Offset, 320), math.max(160, viewport.X - 24))
+			container.Size = UDim2.fromOffset(math.floor(width), V.Layout.HeaderHeight + 14)
+			if window.RestoreSize then
+				local rw, rh = clampSize(window.RestoreSize.X, window.RestoreSize.Y)
+				window.RestoreSize = Vector2.new(rw, rh)
+			end
+			return
+		end
+		-- A maximized window fills the screen, not MaxSize: it follows the new
+		-- viewport instead of being folded back into the window's own ceiling.
+		if window.Maximized then
+			container.Size = UDim2.fromOffset(
+				math.floor(math.max(320, viewport.X - 28)),
+				math.floor(math.max(240, viewport.Y - 28)))
+			container.Position = UDim2.new(0.5, 0, 0.5, 0)
+			return
+		end
 		local width = container.Size.X.Offset + container.Size.X.Scale * viewport.X
 		local height = container.Size.Y.Offset + container.Size.Y.Scale * viewport.Y
-		-- Fold the window's own MinSize/MaxSize in first, so a default or custom
-		-- size outside that range is brought into it at creation too, then keep
-		-- the 24 px margin from the screen edge.
+		-- Fold the window's own MinSize/MaxSize in first, so a custom size
+		-- outside that range is brought into it at creation too, then keep the
+		-- 24 px margin from the screen edge.
 		width, height = clampSize(width, height)
 		local maxWidth = math.max(160, viewport.X - 24)
 		local maxHeight = math.max(120, viewport.Y - 24)
@@ -3859,31 +3880,31 @@ function V.CreateWindow(first, second)
 		local scale = V.State.Scale or 1
 		local newX = startPosition.X + delta.X / scale
 		local newY = startPosition.Y + delta.Y / scale
-					-- Magnetic edges: within a few pixels of a docked position the window
-			-- finishes the trip by itself, so it can sit flush against the screen
-			-- instead of stopping a hand's width short. A window with less than a
-			-- snap distance of travel left has nothing to snap to, so the magnet
-			-- only engages once there is real room on that axis.
-			local viewport = viewportSize()
-			local halfX = math.max(0, (viewport.X - container.Size.X.Offset) / 2)
-			local halfY = math.max(0, (viewport.Y - container.Size.Y.Offset) / 2)
-			local snap = V.Layout.SnapDistance
-			-- Three times the magnet, so a window that nearly fills the screen is
-			-- not yanked to an edge by every tiny drag.
-			if halfX > snap * 3 then
-				if math.abs(newX - halfX) <= snap then
-					newX = halfX
-				elseif math.abs(newX + halfX) <= snap then
-					newX = -halfX
-				end
+		-- Magnetic edges: within a few pixels of a docked position the window
+		-- finishes the trip by itself, so it can sit flush against the screen
+		-- instead of stopping a hand's width short. A window with less than a
+		-- snap distance of travel left has nothing to snap to, so the magnet
+		-- only engages once there is real room on that axis.
+		local viewport = viewportSize()
+		local halfX = math.max(0, (viewport.X - container.Size.X.Offset) / 2)
+		local halfY = math.max(0, (viewport.Y - container.Size.Y.Offset) / 2)
+		local snap = V.Layout.SnapDistance
+		-- Three times the magnet, so a window that nearly fills the screen is
+		-- not yanked to an edge by every tiny drag.
+		if halfX > snap * 3 then
+			if math.abs(newX - halfX) <= snap then
+				newX = halfX
+			elseif math.abs(newX + halfX) <= snap then
+				newX = -halfX
 			end
-			if halfY > snap * 3 then
-				if math.abs(newY - halfY) <= snap then
-					newY = halfY
-				elseif math.abs(newY + halfY) <= snap then
-					newY = -halfY
-				end
+		end
+		if halfY > snap * 3 then
+			if math.abs(newY - halfY) <= snap then
+				newY = halfY
+			elseif math.abs(newY + halfY) <= snap then
+				newY = -halfY
 			end
+		end
 		container.Position = UDim2.new(0.5, math.floor(newX), 0.5, math.floor(newY))
 		-- A degree of tilt follows the horizontal travel, so the window reads as
 		-- a card being carried rather than a rectangle being snapped.
@@ -4248,6 +4269,12 @@ function V.CreateWindow(first, second)
 		if self.Minimized == minimized then
 			return self
 		end
+		local wasMaximized = self.Maximized
+		if minimized and wasMaximized then
+			-- The two flags are exclusive: collapsing from the filled state gives
+			-- up the fill and returns to the normal restore size.
+			self.Maximized = false
+		end
 		self.Minimized = minimized
 		if self.MinimizeButton then
 			self.MinimizeButton.Text = minimized and "+" or "—"
@@ -4256,7 +4283,10 @@ function V.CreateWindow(first, second)
 			self.ResizeGrip.Visible = (not minimized) and (not self.Maximized)
 		end
 		if minimized then
-			self.RestoreSize = Vector2.new(container.Size.X.Offset, container.Size.Y.Offset)
+			-- From the maximized state the frame is viewport-sized; the size to
+			-- come back to is the one maximize remembered, not that frame.
+			self.RestoreSize = (wasMaximized and self.MaxRestoreSize)
+				or Vector2.new(container.Size.X.Offset, container.Size.Y.Offset)
 
 			V.Util.Tween(container, { Size = UDim2.fromOffset(self.RestoreSize.X, V.Layout.HeaderHeight + 14) }, 0.2)
 			sidebar.Visible = false
@@ -6138,12 +6168,13 @@ V.Elements.Button = function(container, first, second)
 				hovered = 0,
 			}
 		elseif style == "Ghost" then
+			-- Outline at rest, with a faint surface only under the pointer.
 			return {
 				base = colors.Panel,
 				hover = colors.Hover,
 				text = colors.Text,
-				idle = 0.7,
-				hovered = 0.45,
+				idle = 1,
+				hovered = 0.88,
 			}
 		end
 		return {
