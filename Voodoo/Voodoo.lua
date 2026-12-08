@@ -2279,15 +2279,17 @@ end
 -- replacing it, the surface follows the theme on its own: an accent chip gains
 -- a lit top edge on every palette, and a restyle never needs a hook.
 function V.Sheen(instance, rotation, strength)
+	local existing = instance:FindFirstChild("Sheen")
+	if existing then
+		return existing
+	end
 	local tint = math.floor(255 * (1 - V.Util.Clamp(strength or 0.22, 0, 0.9)))
 	local gradient = V.Util.New("UIGradient", {
 		Name = "Sheen",
 		Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(tint, tint, tint)),
 		Rotation = rotation or 90,
 	})
-	if not instance:FindFirstChild("Sheen") then
-		gradient.Parent = instance
-	end
+	gradient.Parent = instance
 	return gradient
 end
 
@@ -2891,7 +2893,7 @@ local function createTab(window, first, second)
 			ZIndex = 1,
 		})
 		V.Util.Corner(tile, 7)
-		V.BindTheme(tile, "BackgroundColor3", "Hover")
+		V.BindTheme(tile, "BackgroundColor3", "Accent")
 		tile.Parent = button
 		V.Sheen(tile, 90, 0.25)
 		icon.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -2940,17 +2942,14 @@ local function createTab(window, first, second)
 			}, 0.13)
 		end
 		if tab.IconTile then
-			-- A tinted accent chip instead of a grey one: while the tab is open
-			-- its icon sits in a wash of the theme colour.
+			-- The tile is themed to the accent; only how much of it shows changes,
+			-- so a palette switch needs no second pass here. A hovered tab shows
+			-- a fainter wash than the open one.
 			V.Util.Tween(tab.IconTile, {
-				BackgroundColor3 = active and V.Theme.Colors.Accent or V.Theme.Colors.Hover,
-				BackgroundTransparency = active and 0.86 or (hovered and 0.86 or 1),
+				BackgroundTransparency = active and 0.86 or (hovered and 0.9 or 1),
 			}, 0.16)
 		end
 	end
-	-- The tile is theme-bound to the hover grey, so the accent tint has to be
-	-- re-applied when a palette switch rewrites it.
-	V.Connect(V.ThemeChanged, refreshTabColors)
 
 	V.Connect(button.InputBegan, function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1
@@ -3791,6 +3790,11 @@ function V.CreateWindow(first, second)
 			and input.UserInputType ~= Enum.UserInputType.Touch then
 			return
 		end
+		-- A maximized window has nowhere legal to go; letting it start a drag
+		-- would only add a tilt and a snap back to the centre.
+		if window.Maximized then
+			return
+		end
 		if V.Splash.Active then
 			return
 		end
@@ -3830,23 +3834,31 @@ function V.CreateWindow(first, second)
 		local scale = V.State.Scale or 1
 		local newX = startPosition.X + delta.X / scale
 		local newY = startPosition.Y + delta.Y / scale
-		-- Magnetic edges: within a few pixels of a docked position the window
-		-- finishes the trip by itself, so it can sit flush against the screen
-		-- instead of stopping a hand's width short.
-		local viewport = viewportSize()
-		local halfX = math.max(0, (viewport.X - container.Size.X.Offset) / 2)
-		local halfY = math.max(0, (viewport.Y - container.Size.Y.Offset) / 2)
-		local snap = V.Layout.SnapDistance
-		if math.abs(newX - halfX) <= snap then
-			newX = halfX
-		elseif math.abs(newX + halfX) <= snap then
-			newX = -halfX
-		end
-		if math.abs(newY - halfY) <= snap then
-			newY = halfY
-		elseif math.abs(newY + halfY) <= snap then
-			newY = -halfY
-		end
+					-- Magnetic edges: within a few pixels of a docked position the window
+			-- finishes the trip by itself, so it can sit flush against the screen
+			-- instead of stopping a hand's width short. A window with less than a
+			-- snap distance of travel left has nothing to snap to, so the magnet
+			-- only engages once there is real room on that axis.
+			local viewport = viewportSize()
+			local halfX = math.max(0, (viewport.X - container.Size.X.Offset) / 2)
+			local halfY = math.max(0, (viewport.Y - container.Size.Y.Offset) / 2)
+			local snap = V.Layout.SnapDistance
+			-- Three times the magnet, so a window that nearly fills the screen is
+			-- not yanked to an edge by every tiny drag.
+			if halfX > snap * 3 then
+				if math.abs(newX - halfX) <= snap then
+					newX = halfX
+				elseif math.abs(newX + halfX) <= snap then
+					newX = -halfX
+				end
+			end
+			if halfY > snap * 3 then
+				if math.abs(newY - halfY) <= snap then
+					newY = halfY
+				elseif math.abs(newY + halfY) <= snap then
+					newY = -halfY
+				end
+			end
 		container.Position = UDim2.new(0.5, math.floor(newX), 0.5, math.floor(newY))
 		-- A degree of tilt follows the horizontal travel, so the window reads as
 		-- a card being carried rather than a rectangle being snapped.
@@ -4338,26 +4350,48 @@ function V.CreateWindow(first, second)
 	end
 
 	-- Resize the window from code, clamped to MinSize/MaxSize and the viewport.
-	-- The new size becomes the one a later maximize returns to.
+	-- A collapsed window stores the size for its restore instead of growing; a
+	-- maximized one stores it as the size to come back to, so the flag and the
+	-- frame never disagree.
 	function window:SetSize(width, height)
 		local viewport = viewportSize()
 		local maxWidth = math.min(options.MaxSize.X, viewport.X)
 		local maxHeight = math.min(options.MaxSize.Y, viewport.Y)
-		width = V.Util.Clamp(tonumber(width) or container.Size.X.Offset,
-			math.min(options.MinSize.X, maxWidth), maxWidth)
-		height = V.Util.Clamp(tonumber(height) or container.Size.Y.Offset,
-			math.min(options.MinSize.Y, maxHeight), maxHeight)
-		container.Size = UDim2.fromOffset(math.floor(width), math.floor(height))
-		if not self.Maximized then
-			self.RestoreSize = Vector2.new(math.floor(width), math.floor(height))
+		width = math.floor(V.Util.Clamp(tonumber(width) or container.Size.X.Offset,
+			math.min(options.MinSize.X, maxWidth), maxWidth))
+		height = math.floor(V.Util.Clamp(tonumber(height) or container.Size.Y.Offset,
+			math.min(options.MinSize.Y, maxHeight), maxHeight))
+		if self.Maximized then
+			self.MaxRestoreSize = Vector2.new(width, height)
+			-- The restore position has to stay legal for the new size.
+			local position = self.MaxRestorePosition
+			if position then
+				local limitX = math.max(0, (viewport.X - width) / 2)
+				local limitY = math.max(0, (viewport.Y - height) / 2)
+				self.MaxRestorePosition = Vector2.new(
+					V.Util.Clamp(position.X, -limitX, limitX),
+					V.Util.Clamp(position.Y, -limitY, limitY))
+			end
+			return self
 		end
+		self.RestoreSize = Vector2.new(width, height)
+		if self.Minimized then
+			return self
+		end
+		container.Size = UDim2.fromOffset(width, height)
 		clampWindowPosition()
 		return self
 	end
 
-	-- Move the window by its centre offset; the clamp keeps it on screen.
+	-- Move the window by its centre offset; the clamp keeps it on screen. While
+	-- maximized the requested position is the one the window returns to.
 	function window:SetPosition(x, y)
-		container.Position = UDim2.new(0.5, math.floor(tonumber(x) or 0), 0.5, math.floor(tonumber(y) or 0))
+		local target = Vector2.new(math.floor(tonumber(x) or 0), math.floor(tonumber(y) or 0))
+		if self.Maximized then
+			self.MaxRestorePosition = target
+			return self
+		end
+		container.Position = UDim2.new(0.5, target.X, 0.5, target.Y)
 		clampWindowPosition()
 		return self
 	end
@@ -4459,12 +4493,6 @@ function V.CreateWindow(first, second)
 		window:Search(searchInput.Text)
 	end)
 
-	V.Connect(searchInput.Focused, function()
-		V.Util.Tween(searchStroke, { Color = V.Theme.Colors.Accent, Transparency = 0 }, 0.12)
-	end)
-	V.Connect(searchInput.FocusLost, function()
-		V.Util.Tween(searchStroke, { Color = V.Theme.Colors.Outline, Transparency = 0.35 }, 0.12)
-	end)
 	-- Escape clears the search and hands keyboard focus back to the game.
 	V.Connect(V.Services.UserInputService.InputBegan, function(input, processed)
 		if processed then
@@ -4489,7 +4517,20 @@ function V.CreateWindow(first, second)
 			control = inputService:IsKeyDown(Enum.KeyCode.LeftControl)
 				or inputService:IsKeyDown(Enum.KeyCode.RightControl)
 		end)
-		if control and window.Visible and not window.Minimized then
+		if not control then
+			return
+		end
+		-- Several windows can be open: the topmost one owns the shortcut, so
+		-- focus never lands on a window hidden behind another.
+		local target
+		for _, candidate in ipairs(V.Windows) do
+			if candidate.Visible and not candidate.Minimized and not candidate.Destroyed then
+				if not target or candidate.Index > target.Index then
+					target = candidate
+				end
+			end
+		end
+		if target == window then
 			searchInput:CaptureFocus()
 		end
 	end)
@@ -6205,34 +6246,42 @@ V.Elements.Button = function(container, first, second)
 		V.Motion.Ripple(button, x, y, colors.text)
 	end
 
-	local function idleState()
-		V.Motion.To(button, {
-			BackgroundColor3 = colors.base,
-			BackgroundTransparency = colors.idle + (element.Disabled and 0.25 or 0),
-			Position = UDim2.fromOffset(10, 4),
-		}, 0.18)
-	end
-
-	local function hoverState()
-		V.Motion.To(button, {
-			BackgroundColor3 = colors.hover,
-			BackgroundTransparency = colors.hovered,
-			Position = UDim2.fromOffset(10, 3),
-		}, 0.16)
+	-- One owner for the button's look: "press", "hover" or "idle". A disabled
+	-- button always lands in the idle branch, so a theme change or a stray
+	-- hover can never make it look enabled.
+	local function applyState(state)
+		if element.Disabled then
+			state = "idle"
+		end
+		if state == "press" then
+			V.Motion.To(button, {
+				Position = UDim2.fromOffset(10, 5),
+				BackgroundTransparency = colors.hovered + 0.12,
+			}, 0.08, V.Motion.Soft)
+		elseif state == "hover" then
+			V.Motion.To(button, {
+				BackgroundColor3 = colors.hover,
+				BackgroundTransparency = colors.hovered,
+				Position = UDim2.fromOffset(10, 3),
+			}, 0.16)
+		else
+			V.Motion.To(button, {
+				BackgroundColor3 = colors.base,
+				BackgroundTransparency = colors.idle + (element.Disabled and 0.25 or 0),
+				Position = UDim2.fromOffset(10, 4),
+			}, 0.18)
+		end
 	end
 
 	V.Connect(button.MouseEnter, function()
 		hovered = true
-		if element.Disabled then
-			return
-		end
 		-- Two pixels of lift, so the row reads as interactive before it is
 		-- clicked.
-		hoverState()
+		applyState("hover")
 	end)
 	V.Connect(button.MouseLeave, function()
 		hovered = false
-		idleState()
+		applyState("idle")
 	end)
 	V.Connect(button.MouseButton1Down, function()
 		if element.Disabled then
@@ -6241,18 +6290,11 @@ V.Elements.Button = function(container, first, second)
 		local mouse = V.Services.UserInputService:GetMouseLocation()
 		local relative = mouse - button.AbsolutePosition
 		ripple(relative.X, relative.Y)
-		V.Motion.To(button, {
-			Position = UDim2.fromOffset(10, 5),
-			BackgroundTransparency = colors.hovered + 0.12,
-		}, 0.08, V.Motion.Soft)
+		applyState("press")
 	end)
 	V.Connect(button.MouseButton1Up, function()
 		V.Motion.To(button, { Position = UDim2.fromOffset(10, 3) }, 0.14, V.Motion.Pop)
-		if hovered then
-			hoverState()
-		else
-			idleState()
-		end
+		applyState(hovered and "hover" or "idle")
 	end)
 	V.Connect(button.MouseButton1Click, function()
 		if element.Disabled then
@@ -6266,11 +6308,7 @@ V.Elements.Button = function(container, first, second)
 	V.Connect(V.ThemeChanged, function()
 		colors = palette()
 		applyTextColors()
-		if hovered then
-			hoverState()
-		else
-			idleState()
-		end
+		applyState(hovered and "hover" or "idle")
 	end)
 
 	function element:SetText(value)
@@ -6288,16 +6326,7 @@ V.Elements.Button = function(container, first, second)
 		if desc then
 			V.Util.Tween(desc, { TextTransparency = self.Disabled and 0.6 or 0 }, 0.12)
 		end
-		if self.Disabled then
-			V.Motion.To(button, {
-				BackgroundTransparency = colors.idle + 0.25,
-				Position = UDim2.fromOffset(10, 4),
-			}, 0.12)
-		elseif hovered then
-			hoverState()
-		else
-			idleState()
-		end
+		applyState(hovered and "hover" or "idle")
 	end
 
 	element.Set = element.SetText
@@ -6947,7 +6976,7 @@ V.Elements.Slider = function(container, first, second, third, fourth, fifth)
 			local ok, result = pcall(options.Format, value)
 			text = ok and tostring(result) or V.Util.FormatNumber(value, element.Decimals)
 		else
-			local decimals = element.Decimals
+			local decimals = element._displayDecimals or element.Decimals
 			if element._dragStep then
 				decimals = decimalsFor(element._dragStep)
 			end
@@ -7020,6 +7049,11 @@ V.Elements.Slider = function(container, first, second, third, fourth, fifth)
 		-- (Ctrl) than the slider's own step.
 		value = V.Util.Round(value, self._dragStep or self.Step)
 		value = V.Util.Clamp(value, self.Min, self.Max)
+		-- Back on the slider's own grid: the extra precision borrowed by a fine
+		-- drag is no longer needed, so the readout returns to its normal format.
+		if self._displayDecimals and not self._dragStep and V.Util.Round(value, self.Step) == value then
+			self._displayDecimals = nil
+		end
 		local changed = value ~= self.Value
 		self.Value = value
 		if self.Flag then
@@ -7052,6 +7086,7 @@ V.Elements.Slider = function(container, first, second, third, fourth, fifth)
 	function element:SetStep(step)
 		self.Step = tonumber(step) or self.Step
 		self.Decimals = decimalsFor(self.Step)
+		self._displayDecimals = nil
 		self:Set(self.Value, true)
 		return self
 	end
@@ -7105,9 +7140,14 @@ V.Elements.Slider = function(container, first, second, third, fourth, fifth)
 				V.Motion.To(knob, { Size = UDim2.fromOffset(14, 14) }, 0.16)
 				V.Motion.To(halo, { BackgroundTransparency = 1 }, 0.22)
 				if fine then
-					-- Keep the fine reading and show enough decimals for it, then
-					-- run the callback one last time without re-quantising.
-					element.Decimals = math.max(element.Decimals, decimalsFor(fine))
+					-- Keep the fine reading and show enough decimals for it, then run
+					-- the callback one last time without re-quantising. A value that
+					-- landed back on the slider's own grid needs no extra decimals.
+					if V.Util.Round(element.Value, element.Step) ~= element.Value then
+						element._displayDecimals = math.max(element.Decimals, decimalsFor(fine))
+					else
+						element._displayDecimals = nil
+					end
 					render(element.Value, false)
 					V.Call(element, element.Value)
 				else

@@ -147,7 +147,8 @@ Welcome:Paragraph({
 	Title = "Voodoo " .. Library.Version,
 	Content = "A complete interface library built only with Instance.new. Everything here is an element you can copy into your own script.",
 })
-Welcome:Label("Right Shift toggles · Ctrl+F searches · Shift-drag a slider for fine steps.")
+Welcome:Label("Right Shift toggles · Ctrl+F searches")
+Welcome:Label("Shift-drag a slider for fine steps")
 
 Welcome:Button({
 	Title = "Send a notification",

@@ -266,9 +266,9 @@ Tab:PlayerList({ Title = "Players", Height = 180, Search = true,
 ```
 
 `Style` picks a palette role: `Default` (surface), `Accent` (the primary action),
-`Danger` (destructive) or `Ghost` (outline only). Filled styles carry a lit top
-edge and follow a later accent change. An explicit `Color` still sets the exact
-background and wins over the style.
+`Danger` (destructive) or `Ghost` (outline only). `Accent` and `Danger` carry a
+lit top edge and follow a later accent change. An explicit `Color` still sets
+the exact background and wins over the style.
 
 `Progress:Set(value, label, silent)` also takes an optional label; a boolean in
 the second position is treated as the silent flag.
