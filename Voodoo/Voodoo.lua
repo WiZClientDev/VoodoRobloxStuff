@@ -3,7 +3,7 @@
 		V O O D O O   —   a complete, self-contained Roblox UI library
 	═══════════════════════════════════════════════════════════════════════════
 
-	Version : 1.6.0
+	Version : 1.7.0
 	Style   : Voodoo — dark glass, sliding tab indicator, dense rows, accent
 	          button styles, floating dropdowns, HSV colour picker, configs,
 	          keybind manager.
@@ -12,15 +12,25 @@
 	          cascades; popups, dialogs, notifications, hover sheens, accordions
 	          and element transitions all run on one shared motion table;
 	          Library:SetAnimations(false) applies every final value immediately.
+	Loader  : Voodoo/loader.lua is a small bootstrap script. It draws its own
+	          progress card, fetches this file with retries and a cache-bust,
+	          checks the build, then runs it and a menu script.
+	Loading : Library:Loading({ Title = "..." }) returns a card you drive with
+	          :Step(text, progress) and :Close(); use it for your own slow work.
 	Made for: executors (Solara / Wave / Delta / Fluxus / Synapse) and Studio.
 
 	Loading
 	───────
 		local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Voodoo/Voodoo.lua"))()
 
+	Or run the loader, which fetches that file with retries, shows a progress
+	card, then runs it plus a menu:
+
+		loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Voodoo/loader.lua"))()
+
 		local Window = Library:Window({
 			Title = "VOODOO",
-			Subtitle = "v1.6.0 — made by you",
+			Subtitle = "v1.7.0 — made by you",
 			Icon = "rbxassetid://0",
 			ToggleKey = Enum.KeyCode.RightShift,
 			Theme = "Voodoo",                 -- see Library.Themes
@@ -68,8 +78,8 @@
 local V = {}
 
 V.Name = "Voodoo"
-V.Version = "1.6.0"
-V.Build = "2026.12.08"
+V.Version = "1.7.0"
+V.Build = "2026.12.09"
 V.Debug = false
 
 V.Elements = {}        -- element factory functions, filled in by later sections
@@ -2683,7 +2693,23 @@ function V.Splash.Play(callback, force)
 	})
 	V.Util.Corner(fill, 2)
 	V.BindTheme(fill, "BackgroundColor3", "Accent")
+	-- The fill clips a narrow band of light that crosses it while the bar
+	-- climbs, so a slow intro still reads as work happening.
+	fill.ClipsDescendants = true
 	fill.Parent = track
+
+	local barSheen = V.Util.New("Frame", {
+		Name = "Sheen",
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.65,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(-0.3, 0, 0.5, 0),
+		Size = UDim2.new(0, 30, 1, 8),
+		Rotation = 20,
+		ZIndex = 954,
+	})
+	barSheen.Parent = fill
 
 	local versionLabel = V.Util.New("TextLabel", {
 		Name = "Version",
@@ -2735,6 +2761,25 @@ function V.Splash.Play(callback, force)
 	V.BindTheme(percentLabel, "TextColor3", "Accent")
 	percentLabel.Parent = holder
 
+	-- A live elapsed clock next to the version, so a long intro shows that it
+	-- is still moving even when the bar is short.
+	local elapsedLabel = V.Util.New("TextLabel", {
+		Name = "Elapsed",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(0.5, 126, 0, 216),
+		Size = UDim2.fromOffset(60, 14),
+		Font = V.FontMono,
+		TextSize = 11,
+		TextColor3 = V.Theme.Colors.Dim,
+		Text = "0.0s",
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextTransparency = 1,
+		ZIndex = 952,
+	})
+	V.BindTheme(elapsedLabel, "TextColor3", "Dim")
+	elapsedLabel.Parent = holder
+
 	local hint = V.Util.New("TextLabel", {
 		Name = "Hint",
 		BackgroundTransparency = 1,
@@ -2757,6 +2802,8 @@ function V.Splash.Play(callback, force)
 	holderScale.Scale = 0.9
 	local tileScale = V.Motion.ScaleOf(tile)
 	tileScale.Scale = 0.6
+	-- The mark flips upright as the tile springs in.
+	tile.Rotation = -75
 	local glowScaleA = V.Motion.ScaleOf(glowA)
 	glowScaleA.Scale = 0.55
 	local glowScaleB = V.Motion.ScaleOf(glowB)
@@ -2769,6 +2816,7 @@ function V.Splash.Play(callback, force)
 	V.Motion.To(glowScaleA, { Scale = 1 }, 1.1, V.Motion.Pop)
 	V.Motion.To(glowScaleB, { Scale = 1 }, 1.2, V.Motion.Pop)
 	V.Motion.To(tileScale, { Scale = 1 }, 0.55, V.Motion.Pop, Enum.EasingDirection.Out, V.Motion.Duration(0.1))
+	V.Motion.To(tile, { Rotation = 0 }, 0.6, V.Motion.Pop, Enum.EasingDirection.Out, V.Motion.Duration(0.1))
 	V.Motion.To(sweep, { Rotation = 180 }, splash.Duration - 0.2, V.Motion.Soft)
 	V.Motion.To(wordmarkSweep, { Rotation = 160 }, math.max(0.8, splash.Duration - 0.4), V.Motion.Soft)
 	-- TweenInfo delays are absolute while durations are scaled, so every stagger
@@ -2789,6 +2837,7 @@ function V.Splash.Play(callback, force)
 	V.Motion.To(track, { BackgroundTransparency = 0.5 }, 0.35, V.Motion.Soft, Enum.EasingDirection.Out, V.Motion.Duration(0.3))
 	V.Motion.To(fill, { Size = UDim2.fromScale(1, 1) }, fillSpan, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, V.Motion.Duration(fillStart))
 	V.Motion.To(versionLabel, { TextTransparency = 0.45 }, 0.4, V.Motion.Soft, Enum.EasingDirection.Out, V.Motion.Duration(0.8))
+	V.Motion.To(elapsedLabel, { TextTransparency = 0.4 }, 0.4, V.Motion.Soft, Enum.EasingDirection.Out, V.Motion.Duration(0.9))
 	V.Motion.To(statusLabel, { TextTransparency = 0 }, 0.35, V.Motion.Soft, Enum.EasingDirection.Out, V.Motion.Duration(0.45))
 	V.Motion.To(percentLabel, { TextTransparency = 0 }, 0.35, V.Motion.Soft, Enum.EasingDirection.Out, V.Motion.Duration(0.45))
 	V.Motion.To(hint, { TextTransparency = 0.55 }, 0.45, V.Motion.Soft, Enum.EasingDirection.Out, V.Motion.Duration(0.9))
@@ -2822,10 +2871,17 @@ function V.Splash.Play(callback, force)
 				progress = V.Util.Clamp((elapsed - fillDelay) / math.max(0.05, fillTime), 0, 1)
 			end
 			percentLabel.Text = math.floor(progress * 100 + 0.5) .. "%"
+			elapsedLabel.Text = string.format("%.1fs", elapsed)
+			hint.TextTransparency = 0.5 + math.sin(wave * 1.7) * 0.12
+			barSheen.Position = UDim2.new(-0.35 + ((wave * 0.6) % 1) * 1.7, 0, 0.5, 0)
+			barSheen.BackgroundTransparency = 0.62 + math.sin(wave * 3.6) * 0.12
 			local caption, stepIndex = V.Splash.StepFor(progress)
 			if stepIndex ~= lastStep then
 				lastStep = stepIndex
 				statusLabel.Text = string.upper(tostring(caption or "Loading"))
+				-- Each new caption lands with a short fade instead of a swap.
+				statusLabel.TextTransparency = 0.45
+				V.Motion.To(statusLabel, { TextTransparency = 0 }, 0.26, V.Motion.Soft)
 			end
 		end)
 	end
@@ -2921,6 +2977,8 @@ function V.Splash.Play(callback, force)
 				{ versionLabel, "TextTransparency" },
 				{ statusLabel, "TextTransparency" },
 				{ percentLabel, "TextTransparency" },
+				{ elapsedLabel, "TextTransparency" },
+				{ barSheen, "BackgroundTransparency" },
 				{ hint, "TextTransparency" },
 				{ glyph, "TextTransparency" },
 				{ tile, "BackgroundTransparency" },
@@ -2946,6 +3004,9 @@ function V.Splash.Play(callback, force)
 		percentLabel.Text = "100%"
 		statusLabel.Text = "READY"
 		hint.TextTransparency = 0.55
+		elapsedLabel.TextTransparency = 0.4
+		elapsedLabel.Text = string.format("%.1fs", splash.Duration)
+		barSheen.BackgroundTransparency = 0.7
 		orbit.Rotation = 45
 		task.delay(splash.Duration, function()
 			if splash.Token == token then
@@ -2959,6 +3020,424 @@ function V.Splash.Play(callback, force)
 			end
 		end)
 	end
+end
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  LOADING CARD
+-- ═══════════════════════════════════════════════════════════════════════════
+-- A small blocking card for work a script does after the menu is up: fetch a
+-- module, build a list, wait for an asset. It shows a turning ring, a caption,
+-- a percentage and a bar. The caller drives it one step at a time:
+--
+--     local card = Library:Loading({ Title = "Fetching data" })
+--     card:Step("Downloading", 0.4)
+--     card:Step("Parsing", 0.8)
+--     card:Close()
+--
+-- One card is live at a time; a second call replaces the first without a
+-- transition. `Cancel` adds an Escape binding that calls back and closes.
+
+V.Loading = {
+	Active = nil,
+	Title = "Loading",
+	Text = "Working",
+}
+
+local Loading = {}
+Loading.__index = Loading
+V.LoadingClass = Loading
+
+function Loading:SetTitle(text)
+	if self.TitleLabel and not self.Closed then
+		self.TitleLabel.Text = tostring(text or "")
+	end
+	return self
+end
+
+function Loading:SetText(text)
+	if not self.TextLabel or self.Closed then
+		return self
+	end
+	self.TextLabel.Text = tostring(text or "")
+	-- A caption that fades in reads as a new step, not a flicker.
+	self.TextLabel.TextTransparency = 0.45
+	V.Motion.To(self.TextLabel, { TextTransparency = 0 }, 0.24, V.Motion.Soft)
+	return self
+end
+
+function Loading:SetProgress(value, text)
+	value = V.Util.Clamp(tonumber(value) or 0, 0, 1)
+	self.Progress = value
+	if self.PercentLabel then
+		self.PercentLabel.Text = math.floor(value * 100 + 0.5) .. "%"
+	end
+	if self.Fill and not self.Closed then
+		V.Motion.To(self.Fill, { Size = UDim2.fromScale(value, 1) }, 0.28, V.Motion.Soft)
+	end
+	if text ~= nil then
+		self:SetText(text)
+	end
+	return self
+end
+
+function Loading:Step(text, progress)
+	if progress ~= nil then
+		return self:SetProgress(progress, text)
+	end
+	return self:SetText(text)
+end
+
+function Loading:GetProgress()
+	return self.Progress or 0
+end
+
+function Loading:IsOpen()
+	return not self.Closed
+end
+
+function Loading:Destroy()
+	-- Used by unload and by a replacement card: no fade, no callback.
+	self.Closed = true
+	if self.Connection then
+		pcall(function()
+			self.Connection:Disconnect()
+		end)
+		self.Connection = nil
+	end
+	if self.CancelConnection then
+		pcall(function()
+			self.CancelConnection:Disconnect()
+		end)
+		self.CancelConnection = nil
+	end
+	if V.Loading.Active == self then
+		V.Loading.Active = nil
+	end
+	local overlay = self.Frame
+	self.Frame = nil
+	if overlay then
+		pcall(function()
+			overlay:Destroy()
+		end)
+	end
+	return self
+end
+
+function Loading:Close(callback)
+	if self.Closed then
+		if callback then
+			pcall(callback)
+		end
+		return self
+	end
+	self.Closed = true
+	if self.Connection then
+		pcall(function()
+			self.Connection:Disconnect()
+		end)
+		self.Connection = nil
+	end
+	if self.CancelConnection then
+		pcall(function()
+			self.CancelConnection:Disconnect()
+		end)
+		self.CancelConnection = nil
+	end
+	if V.Loading.Active == self then
+		V.Loading.Active = nil
+	end
+	if self.PercentLabel then
+		self.PercentLabel.Text = "100%"
+	end
+	local overlay, group, card = self.Frame, self.Group, self.Card
+	local function dispose()
+		if self.Frame then
+			self.Frame = nil
+			if overlay then
+				pcall(function()
+					overlay:Destroy()
+				end)
+			end
+		end
+		if callback then
+			pcall(callback)
+		end
+	end
+	if not overlay or not V.Motion.Enabled then
+		dispose()
+		return self
+	end
+	V.Motion.To(overlay, { BackgroundTransparency = 1 }, 0.2)
+	if group then
+		V.Motion.To(group, { GroupTransparency = 1 }, 0.2)
+	else
+		for _, piece in ipairs(self.Pieces) do
+			V.Motion.To(piece[1], { [piece[2]] = 1 }, 0.18)
+		end
+	end
+	if card then
+		local scale = card:FindFirstChild("VoodooMotionScale")
+		if scale then
+			V.Motion.To(scale, { Scale = 0.96 }, 0.2, V.Motion.Soft)
+		end
+	end
+	V.Motion.After(0.26, dispose)
+	return self
+end
+
+function V.CreateLoading(options)
+	if type(options) ~= "table" then
+		options = { Title = options and tostring(options) or V.Loading.Title }
+	end
+
+	local previous = V.Loading.Active
+	if previous then
+		previous:Destroy()
+	end
+
+	local handle = setmetatable({
+		Progress = 0,
+		Closed = false,
+		Options = options,
+		Pieces = {},
+	}, Loading)
+
+	V.EnsureRoot()
+	local overlays = V.Layers.Overlays
+	if not overlays then
+		-- Nothing to draw on: the handle still answers every call, so a caller
+		-- can run the same code with or without a GUI root.
+		return handle
+	end
+
+	local overlay = V.Util.New("TextButton", {
+		Name = "VoodooLoading",
+		BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
+		Text = "",
+		AutoButtonColor = false,
+		Modal = true,
+		ZIndex = 880,
+	})
+	overlay.Parent = overlays
+	handle.Frame = overlay
+
+	-- The splash sits above this card (ZIndex 950), so a loading card shown
+	-- before the intro plays never covers the wordmark.
+	local group = V.Util.Canvas(overlay, "LoadingGroup")
+	if group then
+		group.ZIndex = 881
+		group.GroupTransparency = 1
+		handle.Group = group
+	end
+	local parent = group or overlay
+
+	local card = V.Util.New("Frame", {
+		Name = "Card",
+		BackgroundColor3 = V.Theme.Colors.Background,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(348, 128),
+		ZIndex = 882,
+	})
+	V.Util.Corner(card, 12)
+	local cardStroke = V.Util.Stroke(card, V.Theme.Colors.Outline, 1, 0.3)
+	V.BindTheme(card, "BackgroundColor3", "Background")
+	V.BindTheme(cardStroke, "Color", "Outline")
+	card.Parent = parent
+	handle.Card = card
+
+	-- The ring is a corner-rounded frame with an accent stroke and one dot at
+	-- its top edge. Rotating the frame turns the dot around the ring.
+	local ring = V.Util.New("Frame", {
+		Name = "Spinner",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(20, 20),
+		Size = UDim2.fromOffset(30, 30),
+		ZIndex = 883,
+	})
+	V.Util.Corner(ring, 999)
+	local ringStroke = V.Util.Stroke(ring, V.Theme.Colors.Accent, 2, 0.72)
+	V.BindTheme(ringStroke, "Color", "Accent")
+	local dot = V.Util.New("Frame", {
+		Name = "Dot",
+		BackgroundColor3 = V.Theme.Colors.Accent,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0, 0),
+		Size = UDim2.fromOffset(6, 6),
+		ZIndex = 884,
+	})
+	V.Util.Corner(dot, 999)
+	V.BindTheme(dot, "BackgroundColor3", "Accent")
+	dot.Parent = ring
+	ring.Parent = card
+
+	local titleLabel = V.Util.New("TextLabel", {
+		Name = "Title",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(62, 19),
+		Size = UDim2.new(1, -112, 0, 18),
+		Font = V.FontBold,
+		TextSize = 14,
+		TextColor3 = V.Theme.Colors.Text,
+		Text = tostring(options.Title or V.Loading.Title),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 883,
+	})
+	V.BindTheme(titleLabel, "TextColor3", "Text")
+	titleLabel.Parent = card
+	handle.TitleLabel = titleLabel
+
+	local percentLabel = V.Util.New("TextLabel", {
+		Name = "Percent",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -20, 0, 21),
+		Size = UDim2.fromOffset(48, 14),
+		Font = V.FontMono,
+		TextSize = 11,
+		TextColor3 = V.Theme.Colors.Accent,
+		Text = "0%",
+		TextXAlignment = Enum.TextXAlignment.Right,
+		ZIndex = 883,
+	})
+	V.BindTheme(percentLabel, "TextColor3", "Accent")
+	percentLabel.Parent = card
+	handle.PercentLabel = percentLabel
+
+	local textLabel = V.Util.New("TextLabel", {
+		Name = "Status",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(62, 40),
+		Size = UDim2.new(1, -112, 0, 14),
+		Font = V.FontMedium,
+		TextSize = 11,
+		TextColor3 = V.Theme.Colors.Muted,
+		Text = tostring(options.Text or V.Loading.Text),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 883,
+	})
+	V.BindTheme(textLabel, "TextColor3", "Muted")
+	textLabel.Parent = card
+	handle.TextLabel = textLabel
+
+	local track = V.Util.New("Frame", {
+		Name = "Track",
+		BackgroundColor3 = V.Theme.Colors.Outline,
+		BackgroundTransparency = 0.4,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(20, 78),
+		Size = UDim2.new(1, -40, 0, 4),
+		ZIndex = 883,
+	})
+	V.Util.Corner(track, 2)
+	V.BindTheme(track, "BackgroundColor3", "Outline")
+	track.ClipsDescendants = true
+	track.Parent = card
+
+	local fill = V.Util.New("Frame", {
+		Name = "Fill",
+		BackgroundColor3 = V.Theme.Colors.Accent,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(0, 1),
+		ZIndex = 884,
+	})
+	V.Util.Corner(fill, 2)
+	V.BindTheme(fill, "BackgroundColor3", "Accent")
+	fill.ClipsDescendants = true
+	fill.Parent = track
+	handle.Fill = fill
+
+	local sheen = V.Util.New("Frame", {
+		Name = "Sheen",
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.6,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(-0.4, 0, 0.5, 0),
+		Size = UDim2.new(0, 26, 1, 8),
+		Rotation = 20,
+		ZIndex = 885,
+	})
+	sheen.Parent = fill
+
+	local hintText = options.Hint
+	if hintText == nil then
+		hintText = (type(options.Cancel) == "function") and "Press Escape to cancel" or ""
+	end
+	local hintLabel = V.Util.New("TextLabel", {
+		Name = "Hint",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(20, 94),
+		Size = UDim2.new(1, -40, 0, 12),
+		Font = V.Font,
+		TextSize = 10,
+		TextColor3 = V.Theme.Colors.Dim,
+		Text = hintText,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 883,
+	})
+	V.BindTheme(hintLabel, "TextColor3", "Dim")
+	hintLabel.Parent = card
+
+	handle.Pieces = {
+		{ titleLabel, "TextTransparency" },
+		{ textLabel, "TextTransparency" },
+		{ percentLabel, "TextTransparency" },
+		{ hintLabel, "TextTransparency" },
+		{ card, "BackgroundTransparency" },
+		{ cardStroke, "Transparency" },
+		{ ringStroke, "Transparency" },
+		{ dot, "BackgroundTransparency" },
+		{ track, "BackgroundTransparency" },
+		{ fill, "BackgroundTransparency" },
+		{ sheen, "BackgroundTransparency" },
+	}
+
+	V.Loading.Active = handle
+
+	-- Entrance: the dim layer fades in, the card springs from 94% and its
+	-- contents fade as one layer when the client has CanvasGroup.
+	V.Motion.To(overlay, { BackgroundTransparency = 0.55 }, 0.22)
+	if group then
+		V.Motion.To(group, { GroupTransparency = 0 }, 0.24)
+	end
+	local scale = V.Motion.ScaleOf(card)
+	scale.Scale = 0.94
+	V.Motion.To(scale, { Scale = 1 }, 0.26, V.Motion.Pop)
+
+	if type(options.Cancel) == "function" and V.Services.UserInputService then
+		handle.CancelConnection = V.Connect(V.Services.UserInputService.InputBegan, function(input, processed)
+			if processed or handle.Closed then
+				return
+			end
+			if input.KeyCode == Enum.KeyCode.Escape then
+				pcall(options.Cancel)
+				handle:Close()
+			end
+		end)
+	end
+
+	if V.Services.RunService and V.Services.RunService.RenderStepped and V.Motion.Enabled then
+		local started = os.clock()
+		handle.Connection = V.Connect(V.Services.RunService.RenderStepped, function()
+			if handle.Closed then
+				return
+			end
+			local wave = os.clock() - started
+			ring.Rotation = (wave * 230) % 360
+			dot.BackgroundTransparency = 0.05 + math.sin(wave * 5) * 0.12
+			sheen.Position = UDim2.new(-0.4 + ((wave * 0.55) % 1) * 1.8, 0, 0.5, 0)
+		end)
+	end
+
+	handle:SetProgress(options.Progress or 0)
+	return handle
 end
 
 local function normalizeWindowOptions(first, second)
@@ -12083,6 +12562,14 @@ function Library:Confirm(options)
 	return V.CreateDialog(options)
 end
 
+-- ── loading card ───────────────────────────────────────────────────────────
+
+function Library:Loading(options)
+	return V.CreateLoading(options)
+end
+
+Library.ShowLoading = Library.Loading
+
 -- ── theme ──────────────────────────────────────────────────────────────────
 
 function Library:SetTheme(name)
@@ -12380,6 +12867,11 @@ function V.Unload()
 	V.Splash.Waiting = {}
 	V.Splash.Frame = nil
 	V.Splash.Finish = nil
+
+	if V.Loading.Active then
+		V.Loading.Active:Destroy()
+		V.Loading.Active = nil
+	end
 
 	if getgenv then
 		pcall(function()

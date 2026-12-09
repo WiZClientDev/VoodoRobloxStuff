@@ -15,8 +15,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="${1:-${VOODOO_REPO:-$HERE/../VoodoRobloxStuff}}"
 BRANCH="${VOODOO_BRANCH:-main}"
 
-SOURCES=(scripts/Voodoo.lua scripts/example.lua README.md)
-TARGETS=(Voodoo.lua example.lua README.md)
+SOURCES=(scripts/Voodoo.lua scripts/example.lua scripts/loader.lua README.md)
+TARGETS=(Voodoo.lua example.lua loader.lua README.md)
 # Published at the clone root, so the repo copy of the tool is the tested one.
 SELF=publish.sh
 # Every published file: workspace source and clone destination, same order.
@@ -30,10 +30,10 @@ usage() {
 	cat <<'EOF'
 usage: ./publish.sh [clone-path]
 
-Copies scripts/Voodoo.lua, scripts/example.lua and README.md into
-<clone>/Voodoo/ and this script to <clone>/publish.sh, refuses unless every file
-matches the workspace byte for byte and the clone is on the published branch,
-then commits and pushes.
+Copies scripts/Voodoo.lua, scripts/example.lua, scripts/loader.lua and README.md
+into <clone>/Voodoo/ and this script to <clone>/publish.sh, refuses unless every
+file matches the workspace byte for byte and the clone is on the published
+branch, then commits and pushes.
 
   clone-path       clone of VoodoRobloxStuff (default: ../VoodoRobloxStuff)
   VOODOO_REPO      same, as an environment variable

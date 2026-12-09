@@ -10,6 +10,14 @@
 	Run this with an executor inside any game: it needs game:HttpGet, which
 	plain Studio does not allow. It downloads the library from the URL below
 	(the VoodoRobloxStuff repo), so nothing else has to be hosted or pasted.
+
+	There is also a loader that fetches the library with retries, shows its own
+	progress card and then runs this menu:
+
+		loadstring(game:HttpGet(BASE .. "/loader.lua"))()
+
+	When the loader has already started the library, this menu reuses it from
+	getgenv().Voodoo instead of downloading it a second time.
 ]]
 
 -- Hosted copies: Voodoo/ in the VoodoRobloxStuff repo.
@@ -23,7 +31,7 @@ local env = (getgenv and getgenv()) or _G
 -- The library build this menu is written against. A cached copy only counts if
 -- it is exactly this version: an older one lacks the current API and would fail
 -- halfway through the build, so it is replaced by the download instead.
-local REQUIRED = "1.6.0"
+local REQUIRED = "1.7.0"
 
 local Library = env.Voodoo
 if Library and Library.Version ~= REQUIRED then
@@ -185,6 +193,33 @@ Welcome:Button({
 	Icon = "bolt",
 	Callback = function()
 		Window:Pulse()
+	end,
+})
+
+Welcome:Button({
+	Title = "Show a loading card",
+	Desc = "Library:Loading for your own slow work",
+	Style = "Ghost",
+	Icon = "save",
+	Callback = function()
+		local card = Library:Loading({
+			Title = "Demo task",
+			Text = "Preparing",
+			Cancel = function()
+				notify("Loading", "The demo task was cancelled.", "Warning")
+			end,
+		})
+		if not card then
+			notify("Loading", "This client cannot draw the card.", "Warning")
+			return
+		end
+		for step = 1, 6 do
+			task.wait(0.25)
+			card:Step("Working — " .. step .. " of 6", step / 6)
+		end
+		card:Close(function()
+			notify("Loading", "Demo task finished.", "Success")
+		end)
 	end,
 })
 

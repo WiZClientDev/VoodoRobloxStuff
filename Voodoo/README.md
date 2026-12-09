@@ -3,7 +3,8 @@
 A complete, self-contained Roblox interface library in one file. Dark glass
 styling, a roomy sidebar with icon side tabs and an accent rail, floating
 dropdowns, HSV colour picker, keybind manager, notifications, dialogs,
-configurations and a built-in settings tab. No external UI dependency, no
+configurations, a built-in settings tab and a bootstrap loader with its own
+progress card. No external UI dependency, no
 `loadstring` chain, no Drawing API — every pixel is an `Instance.new`. The whole
 window can be grabbed by any of its chrome, double-clicked to fill the screen,
 and it tilts slightly while carried. A startup splash with drifting accent
@@ -16,11 +17,12 @@ slow down or switch off in a single call.
 
 ```
 Voodoo.lua     the library (one file, returns Library)
+loader.lua     bootstrap: progress card, retries, mirror, then the menu
 example.lua    a demo hub that uses every element except Image (needs an asset)
 README.md      this file
 ```
 
-The three files sit side by side, and nothing in them depends on the folder
+The four files sit side by side, and nothing in them depends on the folder
 name: the repository keeps them together in `Voodoo/`, and a working copy that
 puts them in a `scripts/` folder with the README one level up loads the same.
 
@@ -30,13 +32,20 @@ puts them in a `scripts/` folder with the README one level up loads the same.
 local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Voodoo/Voodoo.lua"))()
 ```
 
+Or run the loader, which downloads that file for you, shows a progress card and
+starts the demo menu:
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Voodoo/loader.lua"))()
+```
+
 The hosted copy lives in the `Voodoo/` folder of
 [VoodoRobloxStuff](https://github.com/WiZClientDev/VoodoRobloxStuff).
 `example.lua` loads that URL directly, so the demo needs no other hosting.
 
 `Voodoo/` in the repository is a snapshot of the copy you edit. The maintainer's
 working copy (the folder holding `scripts/` and `publish.sh`) publishes with
-`./publish.sh /path/to/VoodoRobloxStuff`: it copies the three files into
+`./publish.sh /path/to/VoodoRobloxStuff`: it copies the four files into
 `Voodoo/` and the script itself to the clone's root, refuses when a copy does
 not hash-match the workspace or when the clone is not on the branch being
 published, and only then pushes. The script is tooling, not part of the
@@ -56,7 +65,7 @@ already-loaded Voodoo before trying its URL.
 ```lua
 local Window = Library:Window({
     Title = "VOODOO",
-    Subtitle = "v1.6.0",
+    Subtitle = "v1.7.0",
     Icon = "rbxassetid://0",          -- optional
     Theme = "Voodoo",                  -- see Library.ThemeOrder
     Accent = Color3.fromRGB(139, 92, 246),
@@ -100,13 +109,14 @@ small viewports; an inverted pair is put back in order rather than rejected.
 
 The first window opens behind a short full-screen splash: two drifting accent
 clouds, a V-mark with a turning orbit and spark, the `VoodooLibrary` wordmark,
-`By Nubbihax` underneath, live `Loading modules` captions, a percentage and a
-progress bar that fills before the menu grows in underneath it. The wordmark
-and logo tile arrive with a spring, a sheen crosses the name, and a click or any
-key skips the whole sequence. It plays once per load (with animations off it
-holds as a static complete card instead of animating) and never eats
-notifications — anything sent while it is up is built when it leaves, subject to
-the usual five-card cap.
+`By Nubbihax` underneath, live `Loading modules` captions, a percentage, an
+elapsed clock and a progress bar that fills before the menu grows in underneath
+it. The logo tile flips upright as it springs in, a sheen crosses the name, a
+band of light travels along the fill, each caption fades in as it changes, and
+the skip hint breathes. A click or any key skips the whole sequence. It plays
+once per load (with animations off it holds as a static complete card instead
+of animating) and never eats notifications — anything sent while it is up is
+built when it leaves, subject to the usual five-card cap.
 
 ```lua
 Library:PlaySplash()                        -- replay splash + window entrance
@@ -124,6 +134,65 @@ and any number of entries works.
 Pass `Splash = false` on a single window to skip it there. Click anywhere or
 press any key to skip immediately. The built-in settings tab has a **Startup
 Intro** switch and a **Replay Intro** button.
+
+## Loader
+
+`loader.lua` is a short bootstrap script for people who run your menu with one
+paste. It fetches `Voodoo.lua` with a cache-busting query, retries each download
+with a second host (jsDelivr) as a mirror, checks that the answer is Lua and not
+an error page, then starts the library and a menu. While it works it shows its
+own card: a turning ring, the build you are loading, a percentage, a progress
+bar with a moving sheen, and a **Retry** button if every attempt fails.
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Voodoo/loader.lua"))()
+```
+
+The settings sit at the top of the file:
+
+```lua
+local Config = {
+    Base = ".../Voodoo",      -- folder with Voodoo.lua and the menu
+    Mirror = "...",           -- second host for the retries
+    Library = "/Voodoo.lua",
+    Menu = "/example.lua",    -- false loads the library only
+    Required = "1.7.0",       -- build the menu expects
+    Card = true,              -- false skips the card entirely
+    Retries = 3,
+    MinimumShow = 1.1,        -- keep a fast load on screen this long
+}
+```
+
+The card sits below the library's splash, so the intro still plays when the
+loader hands over. The menu is started with `getgenv().Voodoo` already set, so it
+reuses the library the loader downloaded instead of fetching it again.
+
+## Loading card
+
+For your own slow work after the menu is up — fetching a module, building a list,
+waiting for an asset — the library draws a small blocking card:
+
+```lua
+local card = Library:Loading({ Title = "Fetching data" })
+card:Step("Downloading", 0.35)
+card:Step("Parsing", 0.7)
+card:SetProgress(0.9, "Almost done")
+card:Close(function() print("card gone") end)
+```
+
+| Member | Meaning |
+| --- | --- |
+| `Card:Step(text, progress)` | set the caption, the bar, or both |
+| `Card:SetProgress(value, text)` | 0 to 1; the percentage follows |
+| `Card:SetText(text)` / `:SetTitle(text)` | change one line |
+| `Card:GetProgress()` / `:IsOpen()` | read the state |
+| `Card:Close(callback)` | fade out, then run the callback |
+| `Card:Destroy()` | remove it at once, no fade |
+
+Options: `Title`, `Text`, `Progress`, `Hint`, and `Cancel` — a function bound to
+Escape that runs before the card closes. Only one card is live at a time: a
+second `Library:Loading` replaces the first. `Library:Unload()` removes the card
+too.
 
 ## Tabs and containers
 
@@ -315,6 +384,7 @@ Library:SetBlur(true)              Library:SetWatermark(true)
 Library:SetKeybindList(true)       Library:ToggleKeybindList()
 Library:PlaySplash(fn)             Library:SetSplash(true)
 Library:SetSplashText("Hub", "By me")
+Library:Loading({ Title = "Work" })  -- blocking card; see Loading card
 
 Library:Get("walk_speed")           Library:Set("walk_speed", 32)
 Library:GetElement("walk_speed")    Library:GetElements()
