@@ -3,14 +3,15 @@
 		V O O D O O   —   a complete, self-contained Roblox UI library
 	═══════════════════════════════════════════════════════════════════════════
 
-	Version : 1.5.0
+	Version : 1.6.0
 	Style   : Voodoo — dark glass, sliding tab indicator, dense rows, accent
 	          button styles, floating dropdowns, HSV colour picker, configs,
 	          keybind manager.
-	Motion  : a startup splash, window entrance, page crossfades, popups,
-	          dialogs, notifications, accordion and element transitions all run
-	          on one shared motion table; Library:SetAnimations(false) applies
-	          every final value immediately.
+	Motion  : a startup splash with drifting clouds, an orbit, live captions and
+	          a percentage; a staggered window entrance; page crossfades and card
+	          cascades; popups, dialogs, notifications, hover sheens, accordions
+	          and element transitions all run on one shared motion table;
+	          Library:SetAnimations(false) applies every final value immediately.
 	Made for: executors (Solara / Wave / Delta / Fluxus / Synapse) and Studio.
 
 	Loading
@@ -19,7 +20,7 @@
 
 		local Window = Library:Window({
 			Title = "VOODOO",
-			Subtitle = "v1.5.0 — made by you",
+			Subtitle = "v1.6.0 — made by you",
 			Icon = "rbxassetid://0",
 			ToggleKey = Enum.KeyCode.RightShift,
 			Theme = "Voodoo",                 -- see Library.Themes
@@ -67,7 +68,7 @@
 local V = {}
 
 V.Name = "Voodoo"
-V.Version = "1.5.0"
+V.Version = "1.6.0"
 V.Build = "2026.12.08"
 V.Debug = false
 
@@ -636,6 +637,71 @@ function V.Motion.Ripple(instance, x, y, color)
 		end)
 	end)
 	return circle
+end
+
+-- A narrow band of light that crosses a clipped surface once. Buttons call it
+-- on hover, so a pointer earns a small sweep instead of only a flat recolour.
+function V.Motion.Shine(instance, color)
+	if not instance or not V.Motion.Enabled then
+		return nil
+	end
+	local existing = instance:FindFirstChild("SheenSweep")
+	if existing then
+		return existing
+	end
+	local absolute = instance.AbsoluteSize
+	if V.typeof(absolute) ~= "Vector2" then
+		absolute = Vector2.new(80, 32)
+	end
+	local width = math.max(80, absolute.X)
+	local height = math.max(28, absolute.Y * 2.2)
+	local sweep = V.Util.New("Frame", {
+		Name = "SheenSweep",
+		BackgroundColor3 = color or Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.9,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0, -30, 0.5, 0),
+		Size = UDim2.fromOffset(15, math.floor(height)),
+		Rotation = 18,
+		ZIndex = 0,
+	})
+	sweep.Parent = instance
+	V.Motion.To(sweep, {
+		Position = UDim2.new(0, width + 30, 0.5, 0),
+		BackgroundTransparency = 1,
+	}, 0.45, V.Motion.Soft)
+	V.Motion.After(0.5, function()
+		pcall(function()
+			sweep:Destroy()
+		end)
+	end)
+	return sweep
+end
+
+-- Slides a container's visible children in one after another. Used when a tab
+-- page opens, so a page reads as a stack of cards settling rather than a
+-- single block of text appearing at once.
+function V.Motion.Cascade(container, from, step, seconds, maxItems)
+	if not container or not V.Motion.Enabled then
+		return
+	end
+	local count = 0
+	step = step or 0.02
+	for _, child in ipairs(container:GetChildren()) do
+		if count >= (maxItems or 12) then
+			break
+		end
+		if child:IsA("GuiObject") and child.Visible ~= false then
+			count = count + 1
+			local scale = V.Motion.ScaleOf(child)
+			if scale then
+				scale.Scale = from or 0.985
+				V.Motion.To(scale, { Scale = 1 }, seconds or 0.22, V.Motion.Soft,
+					Enum.EasingDirection.Out, V.Motion.Duration((count - 1) * step))
+			end
+		end
+	end
 end
 
 
@@ -2307,6 +2373,9 @@ V.Splash = {
 	Shown = false,
 	Title = "VoodooLibrary",
 	Subtitle = "By Nubbihax",
+	-- Short captions that tick across the progress bar. Replace the table to
+	-- make the intro report your own load steps.
+	Steps = { "Loading modules", "Building interface", "Polishing details", "Ready" },
 	Duration = 2.4,
 	Active = false,
 	Waiting = {},
@@ -2325,6 +2394,29 @@ function V.SetSplashText(title, subtitle)
 	if subtitle ~= nil then
 		V.Splash.Subtitle = tostring(subtitle)
 	end
+end
+
+-- Pick the caption for a 0..1 progress value. The last caption is reserved for
+-- a completed bar, and any table length works: a three-step intro ends on its
+-- third caption, not on a fallback. Returns the text and its index.
+function V.Splash.StepFor(progress)
+	progress = V.Util.Clamp(tonumber(progress) or 0, 0, 1)
+	local steps = V.Splash.Steps
+	local count = type(steps) == "table" and #steps or 0
+	if count == 0 then
+		return nil, 0
+	end
+	local index
+	if progress >= 1 then
+		index = count
+	elseif count == 1 then
+		index = 1
+	else
+		-- The first count-1 captions split the climb; the final one appears
+		-- only when the bar is full.
+		index = math.min(count - 1, math.floor(progress * (count - 1)) + 1)
+	end
+	return steps[index], index
 end
 
 -- Notifications fired while the intro is up would otherwise spend their whole
@@ -2398,6 +2490,35 @@ function V.Splash.Play(callback, force)
 	overlay.Parent = overlays
 	splash.Frame = overlay
 
+	-- Two soft accent clouds drift behind the wordmark. They are plain frames
+	-- with a round corner, so they work without an image or a shader.
+	local glowA = V.Util.New("Frame", {
+		Name = "GlowA",
+		BackgroundColor3 = V.Theme.Colors.Accent,
+		BackgroundTransparency = 0.9,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(280, 280),
+		ZIndex = 949,
+	})
+	V.Util.Corner(glowA, 999)
+	V.BindTheme(glowA, "BackgroundColor3", "Accent")
+	glowA.Parent = overlay
+
+	local glowB = V.Util.New("Frame", {
+		Name = "GlowB",
+		BackgroundColor3 = V.Util.Lighten(V.Theme.Colors.Accent, 0.25),
+		BackgroundTransparency = 0.93,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 90, 0.5, -30),
+		Size = UDim2.fromOffset(190, 190),
+		ZIndex = 949,
+	})
+	V.Util.Corner(glowB, 999)
+	glowB.Parent = overlay
+
 	local hasGroup = false
 	local holder = V.Util.Canvas(overlay, "Wordmark")
 	if holder then
@@ -2455,6 +2576,49 @@ function V.Splash.Play(callback, force)
 	})
 	glyph.Parent = tile
 
+	-- A rounded badge glow behind the tile and a thin orbit that carries one
+	-- spark around it. The orbit turns on the shared clock while the intro is up.
+	local tileGlow = V.Util.New("Frame", {
+		Name = "TileGlow",
+		BackgroundColor3 = V.Theme.Colors.Accent,
+		BackgroundTransparency = 0.86,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0, 47),
+		Size = UDim2.fromOffset(84, 84),
+		ZIndex = 951,
+	})
+	V.Util.Corner(tileGlow, 24)
+	V.BindTheme(tileGlow, "BackgroundColor3", "Accent")
+	tileGlow.Parent = holder
+
+	local orbit = V.Util.New("Frame", {
+		Name = "Orbit",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0, 47),
+		Size = UDim2.fromOffset(90, 90),
+		ZIndex = 953,
+	})
+	V.Util.Corner(orbit, 999)
+	local orbitStroke = V.Util.Stroke(orbit, V.Theme.Colors.Accent, 1, 0.58)
+	V.BindTheme(orbitStroke, "Color", "Accent")
+	orbit.Parent = holder
+
+	local spark = V.Util.New("Frame", {
+		Name = "Spark",
+		BackgroundColor3 = V.Util.Lighten(V.Theme.Colors.Accent, 0.4),
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0, 0),
+		Size = UDim2.fromOffset(5, 5),
+		ZIndex = 954,
+	})
+	V.Util.Corner(spark, 999)
+	spark.Parent = orbit
+
 	local wordmark = V.Util.New("TextLabel", {
 		Name = "Title",
 		BackgroundTransparency = 1,
@@ -2497,11 +2661,13 @@ function V.Splash.Play(callback, force)
 	local track = V.Util.New("Frame", {
 		Name = "Progress",
 		BackgroundColor3 = V.Theme.Colors.Outline,
-		BackgroundTransparency = 0.5,
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 204),
-		Size = UDim2.fromOffset(0, 3),
+		-- Full width from the first frame: the fill percentage stays honest
+		-- while the track simply fades in.
+		Size = UDim2.fromOffset(252, 3),
 		ZIndex = 952,
 	})
 	V.Util.Corner(track, 2)
@@ -2535,16 +2701,76 @@ function V.Splash.Play(callback, force)
 	V.BindTheme(versionLabel, "TextColor3", "Dim")
 	versionLabel.Parent = holder
 
+	local statusLabel = V.Util.New("TextLabel", {
+		Name = "Status",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0, 0),
+		Position = UDim2.new(0.5, -126, 0, 186),
+		Size = UDim2.fromOffset(160, 12),
+		Font = V.FontMedium,
+		TextSize = 10,
+		TextColor3 = V.Theme.Colors.Muted,
+		Text = string.upper(splash.Steps[1] or "Loading"),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTransparency = 1,
+		ZIndex = 952,
+	})
+	V.BindTheme(statusLabel, "TextColor3", "Muted")
+	statusLabel.Parent = holder
+
+	local percentLabel = V.Util.New("TextLabel", {
+		Name = "Percent",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(0.5, 126, 0, 186),
+		Size = UDim2.fromOffset(44, 12),
+		Font = V.FontMono,
+		TextSize = 10,
+		TextColor3 = V.Theme.Colors.Accent,
+		Text = "0%",
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextTransparency = 1,
+		ZIndex = 952,
+	})
+	V.BindTheme(percentLabel, "TextColor3", "Accent")
+	percentLabel.Parent = holder
+
+	local hint = V.Util.New("TextLabel", {
+		Name = "Hint",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(0, 238),
+		Size = UDim2.new(1, 0, 0, 12),
+		Font = V.Font,
+		TextSize = 10,
+		TextColor3 = V.Theme.Colors.Dim,
+		Text = "Click or press any key to skip",
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextTransparency = 1,
+		ZIndex = 952,
+	})
+	V.BindTheme(hint, "TextColor3", "Dim")
+	hint.Parent = holder
+
 	-- Entrance: the panel fades up, the tile springs to full size, the wordmark
 	-- and byline rise into place, then the bar fills. Click or any key skips.
 	local holderScale = V.Motion.ScaleOf(holder)
-	holderScale.Scale = 0.94
+	holderScale.Scale = 0.9
+	local tileScale = V.Motion.ScaleOf(tile)
+	tileScale.Scale = 0.6
+	local glowScaleA = V.Motion.ScaleOf(glowA)
+	glowScaleA.Scale = 0.55
+	local glowScaleB = V.Motion.ScaleOf(glowB)
+	glowScaleB.Scale = 0.7
 	V.Motion.To(overlay, { BackgroundTransparency = 0 }, 0.3)
 	if hasGroup then
 		V.Motion.To(holder, { GroupTransparency = 0 }, 0.4)
 	end
 	V.Motion.To(holderScale, { Scale = 1 }, 0.6, V.Motion.Pop)
+	V.Motion.To(glowScaleA, { Scale = 1 }, 1.1, V.Motion.Pop)
+	V.Motion.To(glowScaleB, { Scale = 1 }, 1.2, V.Motion.Pop)
+	V.Motion.To(tileScale, { Scale = 1 }, 0.55, V.Motion.Pop, Enum.EasingDirection.Out, V.Motion.Duration(0.1))
 	V.Motion.To(sweep, { Rotation = 180 }, splash.Duration - 0.2, V.Motion.Soft)
+	V.Motion.To(wordmarkSweep, { Rotation = 160 }, math.max(0.8, splash.Duration - 0.4), V.Motion.Soft)
 	-- TweenInfo delays are absolute while durations are scaled, so every stagger
 	-- delay goes through Motion.Duration too; otherwise the fill and the hold
 	-- drift apart at any speed other than 100%.
@@ -2556,9 +2782,53 @@ function V.Splash.Play(callback, force)
 		TextTransparency = 0,
 		Position = UDim2.fromOffset(0, 142),
 	}, 0.5, V.Motion.Quint, Enum.EasingDirection.Out, V.Motion.Duration(0.34))
-	V.Motion.To(track, { Size = UDim2.fromOffset(252, 3) }, 0.4, V.Motion.Soft, Enum.EasingDirection.Out, V.Motion.Duration(0.5))
-	V.Motion.To(fill, { Size = UDim2.fromScale(1, 1) }, 1.5, V.Motion.Soft, Enum.EasingDirection.Out, V.Motion.Duration(0.62))
+	-- Fill time follows the configured intro length, so a shorter or longer
+	-- splash still ends with a complete bar instead of showing 40%.
+	local fillStart = math.max(0.05, splash.Duration * 0.26)
+	local fillSpan = math.max(0.2, splash.Duration * 0.62)
+	V.Motion.To(track, { BackgroundTransparency = 0.5 }, 0.35, V.Motion.Soft, Enum.EasingDirection.Out, V.Motion.Duration(0.3))
+	V.Motion.To(fill, { Size = UDim2.fromScale(1, 1) }, fillSpan, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, V.Motion.Duration(fillStart))
 	V.Motion.To(versionLabel, { TextTransparency = 0.45 }, 0.4, V.Motion.Soft, Enum.EasingDirection.Out, V.Motion.Duration(0.8))
+	V.Motion.To(statusLabel, { TextTransparency = 0 }, 0.35, V.Motion.Soft, Enum.EasingDirection.Out, V.Motion.Duration(0.45))
+	V.Motion.To(percentLabel, { TextTransparency = 0 }, 0.35, V.Motion.Soft, Enum.EasingDirection.Out, V.Motion.Duration(0.45))
+	V.Motion.To(hint, { TextTransparency = 0.55 }, 0.45, V.Motion.Soft, Enum.EasingDirection.Out, V.Motion.Duration(0.9))
+
+	-- One render loop drives everything that has to keep moving while the intro
+	-- is up: the orbit, the drifting clouds, the breathing tile glow and the
+	-- honest percentage. It is owned by this splash token and disconnected in
+	-- finish(), so a replay or a skip cannot leave it running.
+	local tickConnection
+	if not instant and V.Services.RunService and V.Services.RunService.RenderStepped then
+		local started = os.clock()
+		local fillDelay = V.Motion.Duration(fillStart)
+		local fillTime = V.Motion.Duration(fillSpan)
+		local lastStep = 0
+		tickConnection = V.Connect(V.Services.RunService.RenderStepped, function()
+			if splash.Token ~= token or not splash.Active then
+				return
+			end
+			local elapsed = os.clock() - started
+			local wave = elapsed
+			orbit.Rotation = (wave * 70) % 360
+			glowA.Position = UDim2.new(0.5, math.floor(math.sin(wave * 0.8) * 64), 0.5, math.floor(math.cos(wave * 0.6) * 42))
+			glowB.Position = UDim2.new(0.5, math.floor(math.cos(wave * 0.55) * 116), 0.5, math.floor(math.sin(wave * 0.75) * 58))
+			glowA.BackgroundTransparency = 0.9 + math.sin(wave * 1.4) * 0.03
+			glowB.BackgroundTransparency = 0.92 + math.cos(wave * 1.2) * 0.025
+			tileGlow.BackgroundTransparency = 0.84 + math.sin(wave * 2.2) * 0.04
+			spark.BackgroundTransparency = 0.05 + math.sin(wave * 3) * 0.15
+
+			local progress = 0
+			if elapsed > fillDelay then
+				progress = V.Util.Clamp((elapsed - fillDelay) / math.max(0.05, fillTime), 0, 1)
+			end
+			percentLabel.Text = math.floor(progress * 100 + 0.5) .. "%"
+			local caption, stepIndex = V.Splash.StepFor(progress)
+			if stepIndex ~= lastStep then
+				lastStep = stepIndex
+				statusLabel.Text = string.upper(tostring(caption or "Loading"))
+			end
+		end)
+	end
 
 	local connections = {}
 	local function bind(signal, handler)
@@ -2587,6 +2857,12 @@ function V.Splash.Play(callback, force)
 			return
 		end
 		finished = true
+		if tickConnection then
+			pcall(function()
+				tickConnection:Disconnect()
+			end)
+			tickConnection = nil
+		end
 		splash.Active = false
 		if splash.Token == token then
 			splash.Token = nil
@@ -2631,6 +2907,10 @@ function V.Splash.Play(callback, force)
 		end
 		V.Motion.To(overlay, { BackgroundTransparency = 1 }, 0.34, V.Motion.Soft, Enum.EasingDirection.In)
 		V.Motion.To(holderScale, { Scale = 1.03 }, 0.3, V.Motion.Soft, Enum.EasingDirection.In)
+		-- The clouds sit beside the holder, so they need their own exit fade in
+		-- both the CanvasGroup and the fallback path.
+		V.Motion.To(glowA, { BackgroundTransparency = 1 }, 0.24)
+		V.Motion.To(glowB, { BackgroundTransparency = 1 }, 0.24)
 		if hasGroup then
 			V.Motion.To(holder, { GroupTransparency = 1 }, 0.26)
 		else
@@ -2639,9 +2919,15 @@ function V.Splash.Play(callback, force)
 				{ wordmark, "TextTransparency" },
 				{ byline, "TextTransparency" },
 				{ versionLabel, "TextTransparency" },
+				{ statusLabel, "TextTransparency" },
+				{ percentLabel, "TextTransparency" },
+				{ hint, "TextTransparency" },
 				{ glyph, "TextTransparency" },
 				{ tile, "BackgroundTransparency" },
 				{ tileStroke, "Transparency" },
+				{ tileGlow, "BackgroundTransparency" },
+				{ orbitStroke, "Transparency" },
+				{ spark, "BackgroundTransparency" },
 				{ track, "BackgroundTransparency" },
 				{ fill, "BackgroundTransparency" },
 			}
@@ -2655,7 +2941,12 @@ function V.Splash.Play(callback, force)
 
 	if instant then
 		-- Animations are off: hold the finished card for the configured time,
-		-- then hand over without a transition.
+		-- then hand over without a transition. The dynamic labels still show a
+		-- complete state instead of a frozen zero.
+		percentLabel.Text = "100%"
+		statusLabel.Text = "READY"
+		hint.TextTransparency = 0.55
+		orbit.Rotation = 45
 		task.delay(splash.Duration, function()
 			if splash.Token == token then
 				finish()
@@ -3019,6 +3310,19 @@ local function createTab(window, first, second)
 end
 
 -- ── window ─────────────────────────────────────────────────────────────────
+
+-- The last visible, non-minimized window is the one on top: V.Windows is kept
+-- in draw order and Index is reused after a destroy. Keyboard shortcuts that
+-- belong to one window all use this rule.
+function V.TopWindow()
+	local target
+	for _, candidate in ipairs(V.Windows) do
+		if candidate.Visible and not candidate.Minimized and not candidate.Destroyed then
+			target = candidate
+		end
+	end
+	return target
+end
 
 function V.CreateWindow(first, second)
 	if V.State.Unloaded then
@@ -3792,6 +4096,9 @@ function V.CreateWindow(first, second)
 	window.SubtitleLabel = subtitleLabel
 	window.Shadow = shadow
 	window.ShadowBack = shadowBack
+	window.MainStroke = mainStroke
+	window.HeaderDivider = headerDivider
+	window.Avatar = avatar
 	window.KeybindButton = keybindButton
 	window.WatermarkButton = watermarkButton
 
@@ -4090,22 +4397,71 @@ function V.CreateWindow(first, second)
 		end
 	end
 
-	-- A brief assemble on first reveal: sidebar slides in from the left, the
-	-- page from the right, the user card settles upward. Only once per window.
+	-- A brief assemble on first reveal: the window drops and tilts into place,
+	-- the sidebar slides in from the left, the page from the right, the header
+	-- draws itself, and the user card settles upward. Only once per window.
 	local function playEntrance(delayTime)
 		if window.EntrancePlayed or not V.Motion.Enabled then
 			return
 		end
 		window.EntrancePlayed = true
 		delayTime = delayTime or 0
+		local step = V.Motion.Duration(0.04)
+
+		local base = container.Position
+		container.Position = UDim2.new(base.X.Scale, base.X.Offset, base.Y.Scale, base.Y.Offset + 10)
+		container.Rotation = -0.35
+		V.Motion.To(container, {
+			Position = UDim2.new(base.X.Scale, base.X.Offset, base.Y.Scale, base.Y.Offset),
+			Rotation = 0,
+		}, 0.46, V.Motion.Quint, Enum.EasingDirection.Out, delayTime)
+
 		sidebar.Position = UDim2.fromOffset(0, 8)
 		V.Motion.To(sidebar, { Position = UDim2.fromOffset(8, 8) }, 0.34, V.Motion.Quint, nil, delayTime)
 		content.Position = UDim2.new(0, V.Layout.SidebarWidth + 18, 0, 0)
 		V.Motion.To(content, { Position = UDim2.new(0, V.Layout.SidebarWidth + 8, 0, 0) }, 0.34, V.Motion.Quint, nil, delayTime)
-		footer.Position = UDim2.new(0, 10, 1, -4)
-		V.Motion.To(footer, { Position = UDim2.new(0, 10, 1, -10) }, 0.4, V.Motion.Quint, Enum.EasingDirection.Out, 0.04 + delayTime)
+		footer.Position = UDim2.new(0, 10, 1, 0)
+		V.Motion.To(footer, { Position = UDim2.new(0, 10, 1, -10) }, 0.4, V.Motion.Quint, Enum.EasingDirection.Out, delayTime + step)
+
+		searchBox.Position = UDim2.fromOffset(6, 78)
+		V.Motion.To(searchBox, { Position = UDim2.fromOffset(10, 78) }, 0.32, V.Motion.Quint, nil, delayTime + step)
+		navLabel.TextTransparency = 1
+		V.Motion.To(navLabel, { TextTransparency = 0 }, 0.3, V.Motion.Soft, nil, delayTime + step * 2)
+
 		headerTitle.Position = UDim2.fromOffset(20, 19)
-		V.Motion.To(headerTitle, { Position = UDim2.fromOffset(20, 14) }, 0.4, V.Motion.Quint, Enum.EasingDirection.Out, 0.06 + delayTime)
+		V.Motion.To(headerTitle, { Position = UDim2.fromOffset(20, 14) }, 0.4, V.Motion.Quint, Enum.EasingDirection.Out, delayTime + step * 2)
+		headerSubtitle.TextTransparency = 1
+		V.Motion.To(headerSubtitle, { TextTransparency = 0 }, 0.32, V.Motion.Soft, nil, delayTime + step * 3)
+		headerDivider.Size = UDim2.new(0, 0, 0, 1)
+		V.Motion.To(headerDivider, { Size = UDim2.new(1, -46, 0, 1) }, 0.42, V.Motion.Quint, nil, delayTime + step * 3)
+		headerAccent.Size = UDim2.fromOffset(3, 0)
+		V.Motion.To(headerAccent, { Size = UDim2.fromOffset(3, 24) }, 0.36, V.Motion.Pop, nil, delayTime + step * 4)
+
+		local avatarScale = V.Motion.ScaleOf(avatar)
+		avatarScale.Scale = 0.72
+		V.Motion.To(avatarScale, { Scale = 1 }, 0.4, V.Motion.Pop, nil, delayTime + step * 2)
+		userName.TextTransparency = 1
+		userTag.TextTransparency = 1
+		V.Motion.To(userName, { TextTransparency = 0 }, 0.3, V.Motion.Soft, nil, delayTime + step * 3)
+		V.Motion.To(userTag, { TextTransparency = 0 }, 0.3, V.Motion.Soft, nil, delayTime + step * 4)
+
+		-- Side tabs arrive one after another, so the rail builds itself instead
+		-- of appearing as one block under the logo.
+		for index, tab in ipairs(window.Tabs) do
+			if tab.TabButton and tab.TabLabel then
+				local wait = delayTime + V.Motion.Duration(0.08 + math.min(index - 1, 12) * 0.028)
+				local tabScale = V.Motion.ScaleOf(tab.TabButton)
+				tabScale.Scale = 0.93
+				V.Motion.To(tabScale, { Scale = 1 }, 0.3, V.Motion.Pop, nil, wait)
+				tab.TabLabel.TextTransparency = 1
+				V.Motion.To(tab.TabLabel, { TextTransparency = 0 }, 0.24, V.Motion.Soft, nil, wait)
+				if tab.IconLabel then
+					local iconProperty = tab.IconLabel.ClassName == "ImageLabel" and "ImageTransparency" or "TextTransparency"
+					tab.IconLabel[iconProperty] = 1
+					V.Motion.To(tab.IconLabel, { [iconProperty] = 0 }, 0.24, V.Motion.Soft, nil, wait)
+				end
+			end
+		end
 	end
 
 	local function revealWindow(delayTime)
@@ -4235,6 +4591,9 @@ function V.CreateWindow(first, second)
 			if V.Motion.Enabled then
 				tab.Page.Position = UDim2.fromOffset(0, 10)
 				V.Motion.To(tab.Page, { Position = UDim2.fromOffset(0, 0) }, 0.24)
+				if previous and previous ~= tab then
+					V.Motion.Cascade(tab.Content, 0.985, 0.018, 0.22, 10)
+				end
 			else
 				tab.Page.Position = UDim2.fromOffset(0, 0)
 			end
@@ -4475,6 +4834,144 @@ function V.CreateWindow(first, second)
 		return self
 	end
 
+	-- Put the window back in the middle of the screen. The position is the
+	-- centre offset, so zero on both axes is the exact middle.
+	function window:Center(instant)
+		if self.Destroyed then
+			return self
+		end
+		if self.Maximized then
+			self.MaxRestorePosition = Vector2.new(0, 0)
+			return self
+		end
+		local target = UDim2.new(0.5, 0, 0.5, 0)
+		if V.Motion.Enabled and not instant then
+			V.Motion.To(container, { Position = target }, 0.24, V.Motion.Quint)
+		else
+			container.Position = target
+		end
+		return self
+	end
+
+	-- Dock the window to an edge or a corner. `edge` accepts Left, Right, Top,
+	-- Bottom, TopLeft, TopRight, BottomLeft, BottomRight or Center. `margin`
+	-- keeps a gap from the screen edge (default flush).
+	function window:Dock(edge, margin)
+		if self.Destroyed or self.Maximized then
+			return self
+		end
+		local side = tostring(edge or "Left"):lower():gsub("[%s_%-]", "")
+		margin = math.max(0, tonumber(margin) or 0)
+		local viewport = viewportSize()
+		local width = container.Size.X.Offset
+		local height = container.Size.Y.Offset
+		local halfX = math.max(0, (viewport.X - width) / 2)
+		local halfY = math.max(0, (viewport.Y - height) / 2)
+		local x, y = 0, 0
+		if side ~= "center" and side ~= "middle" then
+			if side:find("left", 1, true) then
+				x = -(halfX - margin)
+			elseif side:find("right", 1, true) then
+				x = halfX - margin
+			end
+			if side:find("top", 1, true) then
+				y = -(halfY - margin)
+			elseif side:find("bottom", 1, true) then
+				y = halfY - margin
+			end
+		end
+		return self:SetPosition(x, y)
+	end
+
+	-- A small attention bounce: the window scales, the accent rail kicks and a
+	-- temporary accent stroke flashes over the border. The flash is its own
+	-- instance, so the resting/dragged stroke keeps whatever transparency the
+	-- drag owner gave it.
+	function window:Pulse()
+		if self.Destroyed or not self.Visible then
+			return self
+		end
+		if self.OpenScale then
+			self.OpenScale.Scale = 0.985
+			V.Motion.To(self.OpenScale, { Scale = 1 }, 0.3, V.Motion.Pop)
+		end
+		if self.Main and V.Motion.Enabled then
+			local previous = self.Main:FindFirstChild("PulseStroke")
+			if previous then
+				pcall(function()
+					previous:Destroy()
+				end)
+			end
+			local flash = V.Util.Stroke(self.Main, V.Theme.Colors.Accent, 1, 0.08)
+			flash.Name = "PulseStroke"
+			V.Motion.To(flash, { Transparency = 1 }, 0.5, V.Motion.Soft)
+			V.Motion.After(0.55, function()
+				pcall(function()
+					flash:Destroy()
+				end)
+			end)
+		end
+		if self.HeaderAccent then
+			V.Motion.Pop(self.HeaderAccent, 1.3, 0.24)
+		end
+		return self
+	end
+
+	-- Replay the window's own assemble. Library:PlaySplash uses this after the
+	-- splash leaves so the whole startup animation runs again, not just the card.
+	function window:ReplayEntrance(delayTime)
+		if self.Destroyed or not self.Visible or self.Minimized then
+			return self
+		end
+		self.EntrancePlayed = false
+		delayTime = tonumber(delayTime) or 0
+		if self.OpenScale and V.Motion.Enabled then
+			self.OpenScale.Scale = 0.94
+			V.Motion.To(self.OpenScale, { Scale = 1 }, 0.24, V.Motion.Pop, nil, delayTime)
+		end
+		playEntrance(delayTime)
+		return self
+	end
+
+	-- Cycle through the visible tabs. direction 1 goes forward and -1 backward;
+	-- the ends wrap. Hidden and locked tabs are skipped.
+	function window:NextTab(direction)
+		direction = tonumber(direction) or 1
+		if direction == 0 then
+			direction = 1
+		end
+		local list = {}
+		for _, tab in ipairs(self.Tabs) do
+			if not tab.Locked and tab.TabButton and tab.TabButton.Visible ~= false then
+				table.insert(list, tab)
+			end
+		end
+		if #list == 0 then
+			return self
+		end
+		local current = 0
+		for index, tab in ipairs(list) do
+			if tab == self.SelectedTab then
+				current = index
+				break
+			end
+		end
+		local step = direction > 0 and 1 or -1
+		local distance = math.max(1, math.floor(math.abs(direction)))
+		local nextIndex
+		if current == 0 then
+			nextIndex = step > 0 and 1 or #list
+		else
+			nextIndex = ((current - 1 + step * distance) % #list) + 1
+		end
+		self:SelectTab(list[nextIndex])
+		return self
+	end
+
+	function window:PreviousTab()
+		return self:NextTab(-1)
+	end
+
 	function window:SetAccent(color)
 		V.SetAccent(color)
 		return self
@@ -4601,16 +5098,36 @@ function V.CreateWindow(first, second)
 		end
 		-- Several windows can be open: the topmost one owns the shortcut, so
 		-- focus never lands on a window hidden behind another.
-		-- V.Windows is kept in draw order, so the last visible entry is the one
-		-- on top. Index is not monotonic: it is reused after a destroy.
-		local target
-		for _, candidate in ipairs(V.Windows) do
-			if candidate.Visible and not candidate.Minimized and not candidate.Destroyed then
-				target = candidate
-			end
-		end
-		if target == window then
+		if V.TopWindow() == window then
 			searchInput:CaptureFocus()
+		end
+	end)
+
+	-- Ctrl+Tab cycles the tabs of the topmost window; Shift reverses it. This is
+	-- the same ownership rule as Ctrl+F, so two windows never both react.
+	V.Connect(V.Services.UserInputService.InputBegan, function(input, processed)
+		if processed or input.KeyCode ~= Enum.KeyCode.Tab then
+			return
+		end
+		local inputService = V.Services.UserInputService
+		if inputService.GetFocusedTextBox and inputService:GetFocusedTextBox() then
+			return
+		end
+		local control = false
+		pcall(function()
+			control = inputService:IsKeyDown(Enum.KeyCode.LeftControl)
+				or inputService:IsKeyDown(Enum.KeyCode.RightControl)
+		end)
+		if not control then
+			return
+		end
+		local shift = false
+		pcall(function()
+			shift = inputService:IsKeyDown(Enum.KeyCode.LeftShift)
+				or inputService:IsKeyDown(Enum.KeyCode.RightShift)
+		end)
+		if V.TopWindow() == window then
+			window:NextTab(shift and -1 or 1)
 		end
 	end)
 
@@ -5084,10 +5601,11 @@ function V.CreateRow(container, options)
 	V.Util.Corner(hover, 5)
 	hover.Parent = frame
 
+	local titleY = hasDesc and 10 or 0
 	local title = V.Util.New("TextLabel", {
 		Name = "Title",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(12, hasDesc and 10 or 0),
+		Position = UDim2.fromOffset(12, titleY),
 		Size = UDim2.new(1, -(controlWidth + 30), hasDesc and 19 or height, 0),
 		Font = V.FontMedium,
 		TextSize = V.TextSize,
@@ -5152,13 +5670,23 @@ function V.CreateRow(container, options)
 		ControlWidth = controlWidth,
 	}
 
-	-- Subtle hover highlight. Buttons opt out with Hover = false.
+	-- Subtle hover highlight. Buttons opt out with Hover = false. The label
+	-- leans two pixels toward the control, which makes a dense row feel alive
+	-- without moving the control itself.
 	if options.Hover ~= false then
 		frame.MouseEnter:Connect(function()
 			V.Util.Tween(hover, { BackgroundTransparency = 0.45 }, 0.12)
+			V.Motion.To(title, { Position = UDim2.fromOffset(14, titleY) }, 0.14)
+			if desc then
+				V.Motion.To(desc, { Position = UDim2.fromOffset(14, 32) }, 0.14)
+			end
 		end)
 		frame.MouseLeave:Connect(function()
 			V.Util.Tween(hover, { BackgroundTransparency = 1 }, 0.12)
+			V.Motion.To(title, { Position = UDim2.fromOffset(12, titleY) }, 0.14)
+			if desc then
+				V.Motion.To(desc, { Position = UDim2.fromOffset(12, 32) }, 0.14)
+			end
 		end)
 	end
 
@@ -6357,8 +6885,11 @@ V.Elements.Button = function(container, first, second)
 	V.Connect(button.MouseEnter, function()
 		hovered = true
 		-- Two pixels of lift, so the row reads as interactive before it is
-		-- clicked.
+		-- clicked, plus one pass of light.
 		applyState("hover")
+		if not element.Disabled then
+			V.Motion.Shine(button, colors.text)
+		end
 	end)
 	V.Connect(button.MouseLeave, function()
 		hovered = false
@@ -10125,7 +10656,8 @@ function V.Notify(first, second, third)
 			BackgroundColor3 = accentColor,
 			BackgroundTransparency = 0.84,
 			BorderSizePixel = 0,
-			Position = UDim2.fromOffset(13, 13),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(25, 25),
 			Size = UDim2.fromOffset(24, 24),
 			ZIndex = 402,
 		})
@@ -10251,7 +10783,12 @@ function V.Notify(first, second, third)
 			end
 			V.Motion.To(frame, { BackgroundTransparency = 0.4 }, 0.16)
 			V.Motion.To(frame, { Position = UDim2.fromOffset(14, 0) }, 0.16, V.Motion.Soft, Enum.EasingDirection.In)
-			V.Motion.After(0.2, function()
+			-- Collapse the holder as the card leaves, so the notifications below
+			-- slide up into the gap instead of jumping when the holder is removed.
+			holder.ClipsDescendants = true
+			V.Motion.To(holder, { Size = UDim2.fromOffset(cardWidth, 0) }, 0.2,
+				V.Motion.Soft, Enum.EasingDirection.In)
+			V.Motion.After(0.24, function()
 				pcall(function()
 					holder:Destroy()
 				end)
@@ -10264,6 +10801,12 @@ function V.Notify(first, second, third)
 		end
 
 		V.Connect(close.MouseButton1Click, remove)
+		V.Connect(close.MouseEnter, function()
+			V.Motion.To(close, { TextColor3 = V.Theme.Colors.Accent, TextTransparency = 0 }, 0.14)
+		end)
+		V.Connect(close.MouseLeave, function()
+			V.Motion.To(close, { TextColor3 = V.Theme.Colors.Dim, TextTransparency = 0 }, 0.14)
+		end)
 		if descriptor.Callback then
 			V.Connect(frame.InputBegan, function(input)
 				if input.UserInputType == Enum.UserInputType.MouseButton1 then
@@ -10310,6 +10853,7 @@ function V.Notify(first, second, third)
 		frame.Position = UDim2.fromOffset(16, 0)
 		V.Motion.To(frame, { Position = UDim2.fromOffset(0, 0) }, 0.26, V.Motion.Quint)
 		V.Motion.Pop(frame, 0.96, 0.22)
+		V.Motion.Pop(icon, 0.55, 0.3)
 		local groupOk = pcall(function()
 			frame.GroupTransparency = 1
 		end)
@@ -11618,7 +12162,16 @@ function Library:SetSplashText(title, subtitle)
 end
 
 function Library:PlaySplash(callback)
-	V.Splash.Play(callback, true)
+	V.Splash.Play(function()
+		for _, window in ipairs(V.Windows) do
+			if window.ReplayEntrance then
+				pcall(window.ReplayEntrance, window, V.Motion.Duration(0.16))
+			end
+		end
+		if callback then
+			pcall(callback)
+		end
+	end, true)
 end
 
 Library.ShowSplash = Library.PlaySplash

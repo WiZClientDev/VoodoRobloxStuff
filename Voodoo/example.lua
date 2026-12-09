@@ -23,7 +23,7 @@ local env = (getgenv and getgenv()) or _G
 -- The library build this menu is written against. A cached copy only counts if
 -- it is exactly this version: an older one lacks the current API and would fail
 -- halfway through the build, so it is replaced by the download instead.
-local REQUIRED = "1.5.0"
+local REQUIRED = "1.6.0"
 
 local Library = env.Voodoo
 if Library and Library.Version ~= REQUIRED then
@@ -148,7 +148,7 @@ Welcome:Paragraph({
 	Content = "A complete interface library built only with Instance.new. Everything here is an element you can copy into your own script.",
 })
 Welcome:Label("Right Shift toggles · Ctrl+F searches")
-Welcome:Label("Shift-drag a slider for fine steps")
+Welcome:Label("Ctrl+Tab cycles tabs · Shift-drag a slider for fine steps")
 
 Welcome:Button({
 	Title = "Send a notification",
@@ -175,6 +175,16 @@ Welcome:Button({
 				end
 			end,
 		})
+	end,
+})
+
+Welcome:Button({
+	Title = "Pulse the window",
+	Desc = "Bounce the frame and flash its border",
+	Style = "Ghost",
+	Icon = "bolt",
+	Callback = function()
+		Window:Pulse()
 	end,
 })
 

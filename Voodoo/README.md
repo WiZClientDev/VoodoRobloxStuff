@@ -6,10 +6,13 @@ dropdowns, HSV colour picker, keybind manager, notifications, dialogs,
 configurations and a built-in settings tab. No external UI dependency, no
 `loadstring` chain, no Drawing API — every pixel is an `Instance.new`. The whole
 window can be grabbed by any of its chrome, double-clicked to fill the screen,
-and it tilts slightly while carried. A startup splash hands off to the window
-growing in, tab pages crossfade, popups spring, accordions fold and
-notifications slide in, all from one motion table that you can slow down or
-switch off in a single call.
+and it tilts slightly while carried. A startup splash with drifting accent
+clouds, an orbit around the mark, live load captions and a percentage hands off
+to a window that drops into place while its sidebar, header and tabs assemble
+one after another. Tab pages crossfade and their cards cascade, buttons sweep a
+band of light on hover, popups spring, accordions fold, notifications slide in
+and collapse their gap when they leave, all from one motion table that you can
+slow down or switch off in a single call.
 
 ```
 Voodoo.lua     the library (one file, returns Library)
@@ -53,7 +56,7 @@ already-loaded Voodoo before trying its URL.
 ```lua
 local Window = Library:Window({
     Title = "VOODOO",
-    Subtitle = "v1.5.0",
+    Subtitle = "v1.6.0",
     Icon = "rbxassetid://0",          -- optional
     Theme = "Voodoo",                  -- see Library.ThemeOrder
     Accent = Color3.fromRGB(139, 92, 246),
@@ -81,6 +84,11 @@ small viewports; an inverted pair is put back in order rather than rejected.
 | `Window:SetTitle(title, subtitle)` | update the header/sidebar text |
 | `Window:SetSize(width, height)` | resize from code, clamped to MinSize/MaxSize; stored while collapsed or maximized |
 | `Window:SetPosition(x, y)` | move by centre offset, kept on screen; stored while maximized |
+| `Window:Center()` | put the window back in the middle |
+| `Window:Dock(edge, margin)` | dock to Left, Right, Top, Bottom, a corner or Center |
+| `Window:Pulse()` | bounce the window and flash its accent border |
+| `Window:ReplayEntrance()` | play the window's drop, sidebar slide and tab stagger again |
+| `Window:NextTab(direction)` / `:PreviousTab()` | cycle the visible tabs, wrapping at the ends |
 | `Window:SetAccent(color)` / `:SetTheme(name)` | change the palette |
 | `Window:Search(text)` | programmatic search |
 | `Window:SettingsTab()` | build the settings tab on demand |
@@ -90,19 +98,28 @@ small viewports; an inverted pair is put back in order rather than rejected.
 
 ## Startup intro
 
-The first window opens behind a short full-screen splash: a V-mark, the
-`VoodooLibrary` wordmark, `By Nubbihax` underneath and a progress bar that fills
-before the menu grows in underneath it. It plays once per load (with animations
-off it holds as a static card instead of animating) and never eats
+The first window opens behind a short full-screen splash: two drifting accent
+clouds, a V-mark with a turning orbit and spark, the `VoodooLibrary` wordmark,
+`By Nubbihax` underneath, live `Loading modules` captions, a percentage and a
+progress bar that fills before the menu grows in underneath it. The wordmark
+and logo tile arrive with a spring, a sheen crosses the name, and a click or any
+key skips the whole sequence. It plays once per load (with animations off it
+holds as a static complete card instead of animating) and never eats
 notifications — anything sent while it is up is built when it leaves, subject to
 the usual five-card cap.
 
 ```lua
-Library:PlaySplash()                        -- replay it (also ShowSplash)
+Library:PlaySplash()                        -- replay splash + window entrance
 Library:SetSplash(false)                    -- turn it off for this load
 Library:SetSplashText("MyHub", "By me")     -- change the wordmark and byline
 Library.Splash.Duration = 3.2               -- seconds before it starts leaving
+Library.Splash.Steps = { "Fetching", "Building", "Ready" }  -- captions
 ```
+
+`PlaySplash` replays the intro card and then the assembly of every visible
+window, so it is a full startup replay. `Window:ReplayEntrance()` does the
+window part alone. The last entry in `Steps` shows only when the bar is full,
+and any number of entries works.
 
 Pass `Splash = false` on a single window to skip it there. Click anywhere or
 press any key to skip immediately. The built-in settings tab has a **Startup
@@ -314,12 +331,13 @@ top-right corner, pause their timer on hover and queue beyond five.
 
 ## Motion
 
-Every transition in the library — the startup splash, window entrance and
-show/hide, tab indicator slides and page crossfades, dropdown and colour popups,
-dialogs, notifications, tooltips, section accordions, toggle knobs, slider
-fills, button ripples, tab hover slides, the lift and tilt while the window is
-carried, the slider halo and the search field's focus glow — runs through one
-shared table:
+Every transition in the library — the startup splash with its orbit, clouds and
+load captions, the window drop-in, sidebar and tab stagger, show/hide, tab
+indicator slides, page crossfades and card cascades, dropdown and colour popups,
+dialogs, notifications and their closing gap, tooltips, section accordions,
+toggle knobs, slider fills, button ripples and hover sheens, row label leans,
+tab hover slides, the lift and tilt while the window is carried, the slider halo
+and the search field's focus glow — runs through one shared table:
 
 ```lua
 Library:SetAnimations(false)      -- instant: final values applied immediately
@@ -331,8 +349,9 @@ Library:GetAnimationSpeed()
 
 `Library.Motion` exposes the presets used internally (`Fast`, `Base`, `Slow`,
 `Ease`, `Soft`, `Pop`) plus `To(instance, properties, seconds, style)`,
-`Pop(instance, from, seconds)`, `Duration(seconds)` and `After(seconds, fn)`, so
-your own code can move at the same rhythm. `To` takes unscaled seconds and
+`Pop(instance, from, seconds)`, `Shine(instance, color)`,
+`Cascade(container, from, step, seconds, maxItems)`, `Duration(seconds)` and
+`After(seconds, fn)`, so your own code can move at the same rhythm. `To` takes unscaled seconds and
 applies the multiplier itself; `Duration` returns the scaled length and `After`
 schedules a callback on that same clock, which is how the library keeps
 "restore the layout after the tween" steps in sync at any speed. With animations
@@ -385,6 +404,10 @@ state, window size and window position (re-clamped to the screen on load).
 * Section headers fold their card with an accordion animation; click the ▾.
 * The sidebar search filters every tab and flagged element; results jump to the
   element and flash it. **Ctrl+F** jumps into the field, **Escape** clears it.
+* **Ctrl+Tab** cycles tabs and **Ctrl+Shift+Tab** goes back. The topmost visible
+  window owns the shortcut, just like Ctrl+F.
+* Hovering a row leans its label toward the control; hovering a button sends one
+  narrow band of light across it.
 * Missing executor functions (`gethui`, `protect_gui`, file IO, clipboard)
   degrade gracefully; the library still loads in plain Studio.
 * `Library:Unload()` removes every GUI, connection, blur effect and global it
