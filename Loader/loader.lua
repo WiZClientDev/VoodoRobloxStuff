@@ -34,12 +34,12 @@
 ]]
 
 local Config = {
-	Version = "1.2.0",
+	Version = "1.3.0",
 	Base = "https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Voodoo",
 	Mirror = "https://cdn.jsdelivr.net/gh/WiZClientDev/VoodoRobloxStuff@main/Voodoo",
 	Library = "/Voodoo.lua",
 	Menu = "/example.lua",
-	Required = "1.8.0",
+	Required = "1.9.0",
 	Title = "Voodoo",
 	Subtitle = "loader",
 	Accent = Color3.fromRGB(139, 92, 246),
@@ -760,10 +760,24 @@ function run()
 	end
 
 	status("Starting the library", 0.66)
+	-- Mark this download so the library builds instead of starting this loader
+	-- again. The library clears the mark as soon as it reads it.
+	local env = environment()
+	if env then
+		env.VoodooFromLoader = true
+	end
 	local ok, Library = pcall(chunk)
-	if not ok or type(Library) ~= "table" then
+	if env then
+		env.VoodooFromLoader = nil
+	end
+	if not ok then
 		state.running = false
-		fail("the library did not start: " .. tostring(Library))
+		fail("the library stopped while it started: " .. tostring(Library))
+		return
+	end
+	if type(Library) ~= "table" then
+		state.running = false
+		fail("the library returned " .. type(Library) .. " instead of a library table")
 		return
 	end
 	if Config.Required and Library.Version ~= Config.Required then
@@ -776,7 +790,6 @@ function run()
 
 	-- The menu reuses this exact table: it checks getgenv().Voodoo first, so
 	-- the library is not downloaded a second time.
-	local env = environment()
 	if env then
 		env.Voodoo = Library
 	end

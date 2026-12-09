@@ -11,22 +11,24 @@
 	plain Studio does not allow. It downloads the library from the URL below
 	(the VoodoRobloxStuff repo), so nothing else has to be hosted or pasted.
 
-	There is also a loader that fetches the library with retries, shows its own
-	progress card and then runs this menu. It lives in its own folder:
+	The loader runs before the library and then runs this menu. It lives in its
+	own folder:
 
 		loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Loader/loader.lua"))()
 
 	Loader/bootstrap.lua holds that same line, and reports a failed download of
-	the loader itself instead of dying with a bare error.
+the loader itself instead of dying with a bare error.
 
-	When the loader has already started the library, this menu reuses it from
-	getgenv().Voodoo instead of downloading it a second time.
+	When nothing has started the library yet, this menu starts that loader and
+	stops: the loader then runs this menu again with getgenv().Voodoo already set.
 ]]
 
 -- Hosted copies: Voodoo/ in the VoodoRobloxStuff repo.
 local BASE = "https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Voodoo"
 local URL = BASE .. "/Voodoo.lua"       -- the library
 local SELF_URL = BASE .. "/example.lua" -- this menu, for the Rejoin button
+-- The loader has its own folder; the library starts it before it builds.
+local LOADER_URL = "https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Loader/loader.lua"
 
 -- Executors provide getgenv(); plain Studio does not, so fall back to _G.
 local env = (getgenv and getgenv()) or _G
@@ -34,7 +36,7 @@ local env = (getgenv and getgenv()) or _G
 -- The library build this menu is written against. A cached copy only counts if
 -- it is exactly this version: an older one lacks the current API and would fail
 -- halfway through the build, so it is replaced by the download instead.
-local REQUIRED = "1.8.0"
+local REQUIRED = "1.9.0"
 
 local Library = env.Voodoo
 if Library and Library.Version ~= REQUIRED then
@@ -44,8 +46,9 @@ end
 -- The library is what normally draws toasts, so a failed download has to report
 -- itself with plain instances: name the URL and reason in the console, and show
 -- a short in-game notice so an executor user is not left with nothing.
-local function reportLoadFailure(reason)
-	warn("[Voodoo] could not load the library from " .. URL)
+local function reportLoadFailure(reason, url)
+	warn("[Voodoo] could not load " .. tostring(url or URL))
+	reason = tostring(reason)
 	warn("[Voodoo] reason: " .. tostring(reason))
 	pcall(function()
 		local gui = Instance.new("ScreenGui")
@@ -73,30 +76,22 @@ local function reportLoadFailure(reason)
 	end)
 end
 
+-- Nothing has started the library yet, so start the loader and stop here. The
+-- loader draws its progress card, downloads the library and runs this menu
+-- again, so there is one entry point for everything.
 if not Library then
 	local ok, result = pcall(function()
-		local source = game:HttpGet(URL)
+		local source = game:HttpGet(LOADER_URL)
 		local chunk = loadstring(source)
 		if not chunk then
-			error("the downloaded file did not compile", 0)
+			error("the loader did not compile", 0)
 		end
 		return chunk()
 	end)
-	-- Check the download exactly like the cache: a stale CDN copy or a fork
-	-- serving another build has to fail here, not halfway down the menu.
-	local reason
 	if not ok then
-		reason = result
-	elseif type(result) ~= "table" then
-		reason = "the download did not return a library table"
-	elseif result.Version ~= REQUIRED then
-		reason = "the download is version " .. tostring(result.Version) .. ", not " .. REQUIRED
+		reportLoadFailure(result, LOADER_URL)
 	end
-	if reason then
-		reportLoadFailure(reason)
-		return
-	end
-	Library = result
+	return
 end
 
 local Players = game:GetService("Players")

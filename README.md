@@ -16,9 +16,9 @@ and collapse their gap when they leave, all from one motion table that you can
 slow down or switch off in a single call.
 
 ```
-Voodoo/Voodoo.lua      the library (one file, returns Library)
+Voodoo/Voodoo.lua      the library (one file; starts the loader, returns Library)
 Voodoo/example.lua     a demo hub that uses every element except Image
-Loader/loader.lua      bootstrap: progress card, retries, mirror, then the menu
+Loader/loader.lua      progress card, retries, mirror, then the library and menu
 Loader/bootstrap.lua   the one paste that fetches and runs the loader
 README.md              this file
 ```
@@ -32,11 +32,18 @@ to the same URLs.
 ## Load
 
 ```lua
-local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Voodoo/Voodoo.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Voodoo/Voodoo.lua"))()
+local Library = getgenv().Voodoo   -- the loader sets this before the menu starts
 ```
 
-Or run the loader, which downloads that file for you, shows a progress card and
-starts the demo menu:
+The loader runs first, whatever you paste. `Voodoo/Voodoo.lua` starts it with
+`loadstring` before it builds anything: the loader shows the progress card,
+downloads the library again and starts it. That gives every way into Voodoo one
+entry point, one progress card and one set of retries. The loader marks the copy
+it downloads, so that copy builds the library instead of starting a second
+loader; a hop counter stops the two files from bouncing into each other.
+
+Run the loader directly if you want, or use the one-paste bootstrap:
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Loader/loader.lua"))()
@@ -69,14 +76,19 @@ for about five minutes, so a new push can briefly serve the previous version.
 
 The library is also exposed as `getgenv().Voodoo` (and `_G.Voodoo`) after it
 loads, so a second script can reuse the same instance; `example.lua` reuses an
-already-loaded Voodoo before trying its URL.
+already-loaded Voodoo, and starts the loader when there is none.
+
+Set `getgenv().VoodooSkipLoader = true` before you run the file to build the
+library with no loader: useful in Studio, and for a script that wants the library
+table straight back from `loadstring(...)()`. With no `game:HttpGet` (plain
+Studio) the file also builds straight away and reports the loader as skipped.
 
 ## Window
 
 ```lua
 local Window = Library:Window({
     Title = "VOODOO",
-    Subtitle = "v1.8.0",
+    Subtitle = "v1.9.0",
     Icon = "rbxassetid://0",          -- optional
     Theme = "Voodoo",                  -- see Library.ThemeOrder
     Accent = Color3.fromRGB(139, 92, 246),
@@ -148,10 +160,12 @@ Intro** switch and a **Replay Intro** button.
 
 ## Loader
 
-`Loader/loader.lua` is the bootstrap script, in its own folder. It fetches
-`Voodoo.lua` with a cache-busting query, retries each download with a second
-host (jsDelivr) as a mirror, checks that the answer is Lua and not an error page,
-then starts the library and a menu. While it works it shows its own card: an
+`Loader/loader.lua` is the bootstrap script, in its own folder. `Voodoo.lua`
+starts it over `loadstring` before the library builds, and so does
+`example.lua` when no library is loaded yet, so the loader always runs first. It
+fetches `Voodoo.lua` with a cache-busting query, retries each download with a
+second host (jsDelivr) as a mirror, checks that the answer is Lua and not an
+error page, then starts the library and a menu. While it works it shows its own card: an
 accent mark with a ring and an orbiting dot, the build you are loading, a
 percentage, a progress bar with a moving sheen, a stage caption, a live elapsed
 clock and a **Retry (R)** button when every attempt fails. The card scales with
@@ -172,12 +186,12 @@ The settings sit at the top of the loader:
 
 ```lua
 local Config = {
-    Version = "1.2.0",        -- loader build, shown on the card
+    Version = "1.3.0",        -- loader build, shown on the card
     Base = ".../Voodoo",      -- folder with Voodoo.lua and the menu
     Mirror = "...",           -- second host for the retries
     Library = "/Voodoo.lua",
     Menu = "/example.lua",    -- false loads the library only
-    Required = "1.8.0",       -- build the menu expects
+    Required = "1.9.0",       -- build the menu expects
     Card = true,              -- false skips the card entirely
     Scale = true,             -- fit the card to the viewport
     Retries = 3,

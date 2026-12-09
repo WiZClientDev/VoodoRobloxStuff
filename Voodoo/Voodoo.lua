@@ -3,7 +3,7 @@
 		V O O D O O   —   a complete, self-contained Roblox UI library
 	═══════════════════════════════════════════════════════════════════════════
 
-	Version : 1.8.0
+	Version : 1.9.0
 	Style   : Voodoo — dark glass, sliding tab indicator, dense rows, accent
 	          button styles, floating dropdowns, HSV colour picker, configs,
 	          keybind manager.
@@ -13,27 +13,33 @@
 	          and element transitions all run on one shared motion table;
 	          Library:SetAnimations(false) applies every final value immediately.
 	Loader  : Loader/loader.lua is a small bootstrap script in its own folder.
-	          It draws its own progress card, fetches this file with retries and
-	          a cache-bust, checks the build, then runs it and a menu script.
-	          Loader/bootstrap.lua is the one paste that starts that loader.
+	          This file starts it first: it is fetched with loadstring before
+	          anything is built, draws its own progress card, fetches this file
+	          with retries and a cache-bust, checks the build, then runs it and
+	          a menu script. Loader/bootstrap.lua is the one paste that starts
+	          that loader. Set getgenv().VoodooSkipLoader = true to build this
+	          file with no loader at all.
 	Loading : Library:Loading({ Title = "..." }) returns a card you drive with
 	          :Step(text, progress) and :Close(); use it for your own slow work.
 	Made for: executors (Solara / Wave / Delta / Fluxus / Synapse) and Studio.
 
 	Loading
 	───────
-		local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Voodoo/Voodoo.lua"))()
+		loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Voodoo/Voodoo.lua"))()
+		local Library = getgenv().Voodoo   -- set by the loader when it is done
 
-	Or run the loader, which fetches that file with retries, shows a progress
-	card, then runs it plus a menu:
+	The loader runs first, whatever you paste: this file fetches
+	Loader/loader.lua with loadstring, that loader shows the progress card and
+	downloads this file again, then the library is built and the menu starts.
+
+	Run the loader directly, or its one-paste bootstrap:
 
 		loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Loader/loader.lua"))()
-
-	Loader/bootstrap.lua holds that same line, so it can be run as a script.
+		loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Loader/bootstrap.lua"))()
 
 		local Window = Library:Window({
 			Title = "VOODOO",
-			Subtitle = "v1.8.0 — made by you",
+			Subtitle = "v1.9.0 — made by you",
 			Icon = "rbxassetid://0",
 			ToggleKey = Enum.KeyCode.RightShift,
 			Theme = "Voodoo",                 -- see Library.Themes
@@ -75,13 +81,122 @@
 ]]
 
 -- ═══════════════════════════════════════════════════════════════════════════
+--  SECTION 0 — the loader starts first
+-- ═══════════════════════════════════════════════════════════════════════════
+-- The loader keeps its own folder (Loader/loader.lua) and is fetched here with
+-- loadstring. This file starts it before it builds anything, so every way into
+-- Voodoo goes through the loader's progress card, retries and mirror host.
+--
+-- The loader marks the copy it downloads with VoodooFromLoader, so that copy
+-- builds the library instead of starting a second loader. When the loader is
+-- done, getgenv().Voodoo holds the library and getgenv().VoodooLoader says how
+-- the load went. Set getgenv().VoodooSkipLoader = true to build with no loader.
+
+local VOODOO_ENV = (getgenv and getgenv()) or _G
+local VOODOO_LOADER_URL = "https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Loader/loader.lua"
+
+local function voodooHttpGet(url)
+	local methods = {}
+	if game and game.HttpGet then
+		table.insert(methods, function()
+			return game:HttpGet(url, true)
+		end)
+	end
+	if request then
+		table.insert(methods, function()
+			return request({ Url = url, Method = "GET" }).Body
+		end)
+	end
+	if http_request then
+		table.insert(methods, function()
+			return http_request({ Url = url, Method = "GET" }).Body
+		end)
+	end
+	if syn and syn.request then
+		table.insert(methods, function()
+			return syn.request({ Url = url, Method = "GET" }).Body
+		end)
+	end
+	if game and game.HttpGet then
+		table.insert(methods, function()
+			return game:HttpGet(url)
+		end)
+	end
+	for _, method in ipairs(methods) do
+		local ok, body = pcall(method)
+		if ok and type(body) == "string" and #body > 0 then
+			return body
+		end
+	end
+	return nil
+end
+
+-- True when this run has handed over to the loader.
+local function voodooPreflight()
+	if not VOODOO_ENV then
+		return false
+	end
+	if VOODOO_ENV.VoodooFromLoader then
+		-- This copy came from the loader. Clear the mark, so the next direct run
+		-- starts the loader again instead of building quietly.
+		VOODOO_ENV.VoodooFromLoader = nil
+		VOODOO_ENV.VoodooLoaderHops = nil
+		return false
+	end
+	if VOODOO_ENV.VoodooSkipLoader then
+		warn("[Voodoo] getgenv().VoodooSkipLoader is set; building without the loader")
+		return false
+	end
+	-- Plain Studio has no game:HttpGet, so there the file has to build itself.
+	if not (game and game.HttpGet) then
+		return false
+	end
+	-- A loader that does not set VoodooFromLoader must not bounce this file
+	-- back to itself forever: two hops, then the library builds on its own.
+	local hops = tonumber(VOODOO_ENV.VoodooLoaderHops) or 0
+	if hops >= 2 then
+		warn("[Voodoo] the loader started twice; building the library directly")
+		VOODOO_ENV.VoodooLoaderHops = nil
+		return false
+	end
+	VOODOO_ENV.VoodooLoaderHops = hops + 1
+
+	local body = voodooHttpGet(VOODOO_LOADER_URL .. "?cb=" .. tostring(os.time()))
+	if not body then
+		warn("[Voodoo] could not download the loader from " .. VOODOO_LOADER_URL)
+		warn("[Voodoo] building the library directly")
+		return false
+	end
+	local chunk, compileError = loadstring(body)
+	if not chunk then
+		warn("[Voodoo] the loader did not compile: " .. tostring(compileError))
+		return false
+	end
+	local ran, result = pcall(chunk)
+	if not ran then
+		warn("[Voodoo] the loader stopped: " .. tostring(result))
+		warn("[Voodoo] building the library directly")
+		return false
+	end
+	return true
+end
+
+if voodooPreflight() then
+	do
+		-- The loader owns this run: it fetches this file again with the mark set,
+		-- builds the library, then starts the menu.
+		return nil
+	end
+end
+
+-- ═══════════════════════════════════════════════════════════════════════════
 --  SECTION 1 — core namespace, services, small helpers
 -- ═══════════════════════════════════════════════════════════════════════════
 
 local V = {}
 
 V.Name = "Voodoo"
-V.Version = "1.8.0"
+V.Version = "1.9.0"
 V.Build = "2026.12.09"
 V.Debug = false
 
