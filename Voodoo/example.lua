@@ -12,9 +12,12 @@
 	(the VoodoRobloxStuff repo), so nothing else has to be hosted or pasted.
 
 	There is also a loader that fetches the library with retries, shows its own
-	progress card and then runs this menu:
+	progress card and then runs this menu. It lives in its own folder:
 
-		loadstring(game:HttpGet(BASE .. "/loader.lua"))()
+		loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Loader/loader.lua"))()
+
+	Loader/bootstrap.lua holds that same line, and reports a failed download of
+	the loader itself instead of dying with a bare error.
 
 	When the loader has already started the library, this menu reuses it from
 	getgenv().Voodoo instead of downloading it a second time.
@@ -31,7 +34,7 @@ local env = (getgenv and getgenv()) or _G
 -- The library build this menu is written against. A cached copy only counts if
 -- it is exactly this version: an older one lacks the current API and would fail
 -- halfway through the build, so it is replaced by the download instead.
-local REQUIRED = "1.7.0"
+local REQUIRED = "1.8.0"
 
 local Library = env.Voodoo
 if Library and Library.Version ~= REQUIRED then

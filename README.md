@@ -1,45 +1,524 @@
-# VoodoRobloxStuff
+# Voodoo
 
-The Voodoo interface library for Roblox lives in its own folder, with a demo
-menu that builds every element it ships with.
+A complete, self-contained Roblox interface library in one file. Dark glass
+styling, a roomy sidebar with icon side tabs and an accent rail, floating
+dropdowns, HSV colour picker, keybind manager, notifications, dialogs,
+configurations, a built-in settings tab and a bootstrap loader with its own
+progress card. No external UI dependency, no
+`loadstring` chain, no Drawing API — every pixel is an `Instance.new`. The whole
+window can be grabbed by any of its chrome, double-clicked to fill the screen,
+and it tilts slightly while carried. A startup splash with drifting accent
+clouds, an orbit around the mark, live load captions and a percentage hands off
+to a window that drops into place while its sidebar, header and tabs assemble
+one after another. Tab pages crossfade and their cards cascade, buttons sweep a
+band of light on hover, popups spring, accordions fold, notifications slide in
+and collapse their gap when they leave, all from one motion table that you can
+slow down or switch off in a single call.
 
-## Layout
-
-| Path | Contents |
-| --- | --- |
-| `Voodoo/` | the library: `Voodoo.lua`, `example.lua` (demo menu) and `README.md` (full docs) |
-| `publish.sh` | maintainer tool that copies the library files into `Voodoo/`, checks their hashes and pushes |
-
-Anything added at the repo root later is a loose script, one file per script, so
-the library and the one-offs never mix.
-
-## Publishing
-
-`publish.sh` keeps `Voodoo/` in step with the maintainer's working copy. Run it
-from the folder that holds `scripts/Voodoo.lua`, `scripts/example.lua` and
-`README.md`, pointed at a clone of this repo:
-
-```sh
-./publish.sh /path/to/VoodoRobloxStuff
+```
+Voodoo/Voodoo.lua      the library (one file, returns Library)
+Voodoo/example.lua     a demo hub that uses every element except Image
+Loader/loader.lua      bootstrap: progress card, retries, mirror, then the menu
+Loader/bootstrap.lua   the one paste that fetches and runs the loader
+README.md              this file
 ```
 
-It copies those files into `Voodoo/` and itself to the clone's root, refuses to
-commit or push when any copy differs from its source, then verifies that the
-remote moved.
+The library and the demo share `Voodoo/`. The loader has its own `Loader/`
+folder, so the two halves change on their own: a library update does not touch
+the loader, and a loader fix does not touch the library. Nothing reads a folder
+name from disk, so a working copy that keeps `scripts/` and `loader/` publishes
+to the same URLs.
 
-## Load the library
+## Load
 
 ```lua
 local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Voodoo/Voodoo.lua"))()
 ```
 
-## Run the demo menu
-
-The demo pulls the library from the URL above and builds every element once:
+Or run the loader, which downloads that file for you, shows a progress card and
+starts the demo menu:
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Voodoo/example.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Loader/loader.lua"))()
 ```
 
-The full API, theming, config and motion documentation is in
-[`Voodoo/README.md`](Voodoo/README.md).
+`Loader/bootstrap.lua` holds that line plus retries and a readable error, so
+you can paste it once and keep it:
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Loader/bootstrap.lua"))()
+```
+
+The hosted copy lives in the `Voodoo/` and `Loader/` folders of
+[VoodoRobloxStuff](https://github.com/WiZClientDev/VoodoRobloxStuff).
+`example.lua` loads its URL directly, so the demo needs no other hosting.
+
+`Voodoo/` and `Loader/` in the repository are a snapshot of the copy you edit.
+The maintainer's working copy (the folder holding `scripts/`, `loader/` and
+`publish.sh`) publishes with `./publish.sh /path/to/VoodoRobloxStuff`: it copies
+the five files into `Voodoo/` and `Loader/`, removes the files the old layout
+left in `Voodoo/`, writes the script itself to the clone's root, refuses when a
+copy does not hash-match the workspace or when the clone is not on the branch
+being published, and only then pushes. The script is tooling, not part of the
+library. It lists the commits a push will carry (a branch that does not exist
+yet is reported instead), and with `VOODOO_STRICT=1` it
+refuses when one of them does not touch `Voodoo/`, `Loader/` or `publish.sh`. It exits 0
+only when `origin/main` matches the local HEAD; a push that landed but could not
+be read back is reported and exits non-zero. raw.githubusercontent.com caches
+for about five minutes, so a new push can briefly serve the previous version.
+
+The library is also exposed as `getgenv().Voodoo` (and `_G.Voodoo`) after it
+loads, so a second script can reuse the same instance; `example.lua` reuses an
+already-loaded Voodoo before trying its URL.
+
+## Window
+
+```lua
+local Window = Library:Window({
+    Title = "VOODOO",
+    Subtitle = "v1.8.0",
+    Icon = "rbxassetid://0",          -- optional
+    Theme = "Voodoo",                  -- see Library.ThemeOrder
+    Accent = Color3.fromRGB(139, 92, 246),
+    Size = UDim2.fromOffset(800, 540),  -- also the default
+    ToggleKey = Enum.KeyCode.RightShift,
+    SettingsTab = true,                -- build the ready-made settings tab
+    Splash = true,                     -- startup intro (default: on)
+    MinSize = Vector2.new(600, 420),
+    MaxSize = Vector2.new(1620, 1120),
+    User = { Name = "you", Tag = "premium" },
+})
+```
+
+The positional form `Library:Window("Title", "Subtitle")` works too. `Size` is
+kept inside `MinSize`/`MaxSize`, and both bounds are folded into the screen on
+small viewports; an inverted pair is put back in order rather than rejected.
+
+| Method | Description |
+| --- | --- |
+| `Window:Tab(options)` / `:CreateTab` / `:AddTab` | add a tab |
+| `Window:SelectTab(tab)` | switch tabs by object, index or title |
+| `Window:SetVisible(bool)` / `:Toggle()` | show or hide |
+| `Window:Minimize(bool)` | collapse to the title bar |
+| `Window:ToggleMaximize()` / `:Maximize(bool)` | fill the screen, then restore |
+| `Window:SetTitle(title, subtitle)` | update the header/sidebar text |
+| `Window:SetSize(width, height)` | resize from code, clamped to MinSize/MaxSize; stored while collapsed or maximized |
+| `Window:SetPosition(x, y)` | move by centre offset, kept on screen; stored while maximized |
+| `Window:Center()` | put the window back in the middle |
+| `Window:Dock(edge, margin)` | dock to Left, Right, Top, Bottom, a corner or Center |
+| `Window:Pulse()` | bounce the window and flash its accent border |
+| `Window:ReplayEntrance()` | play the window's drop, sidebar slide and tab stagger again |
+| `Window:NextTab(direction)` / `:PreviousTab()` | cycle the visible tabs, wrapping at the ends |
+| `Window:SetAccent(color)` / `:SetTheme(name)` | change the palette |
+| `Window:Search(text)` | programmatic search |
+| `Window:SettingsTab()` | build the settings tab on demand |
+| `Window:Notify(options)` / `:Dialog(options)` | shortcuts to the library API |
+| `Window:SaveConfig(name)` / `:LoadConfig(name)` | shortcuts |
+| `Window:Destroy()` | close this window |
+
+## Startup intro
+
+The first window opens behind a short full-screen splash: two drifting accent
+clouds, a V-mark with a turning orbit and spark, the `VoodooLibrary` wordmark,
+`By Nubbihax` underneath, live `Loading modules` captions, a percentage, an
+elapsed clock and a progress bar that fills before the menu grows in underneath
+it. The logo tile flips upright as it springs in, a sheen crosses the name, a
+band of light travels along the fill, each caption fades in as it changes, and
+the skip hint breathes. A click or any key skips the whole sequence. It plays
+once per load (with animations off it holds as a static complete card instead
+of animating) and never eats notifications — anything sent while it is up is
+built when it leaves, subject to the usual five-card cap.
+
+```lua
+Library:PlaySplash()                        -- replay splash + window entrance
+Library:SetSplash(false)                    -- turn it off for this load
+Library:SetSplashText("MyHub", "By me")     -- change the wordmark and byline
+Library.Splash.Duration = 3.2               -- seconds before it starts leaving
+Library.Splash.Steps = { "Fetching", "Building", "Ready" }  -- captions
+```
+
+`PlaySplash` replays the intro card and then the assembly of every visible
+window, so it is a full startup replay. `Window:ReplayEntrance()` does the
+window part alone. The last entry in `Steps` shows only when the bar is full,
+and any number of entries works.
+
+Pass `Splash = false` on a single window to skip it there. Click anywhere or
+press any key to skip immediately. The built-in settings tab has a **Startup
+Intro** switch and a **Replay Intro** button.
+
+## Loader
+
+`Loader/loader.lua` is the bootstrap script, in its own folder. It fetches
+`Voodoo.lua` with a cache-busting query, retries each download with a second
+host (jsDelivr) as a mirror, checks that the answer is Lua and not an error page,
+then starts the library and a menu. While it works it shows its own card: an
+accent mark with a ring and an orbiting dot, the build you are loading, a
+percentage, a progress bar with a moving sheen, a stage caption, a live elapsed
+clock and a **Retry (R)** button when every attempt fails. The card scales with
+the viewport, so it stays readable on a small screen.
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Loader/loader.lua"))()
+```
+
+`Loader/bootstrap.lua` is that line plus retries and an error notice, so one
+paste never dies with a bare error:
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Loader/bootstrap.lua"))()
+```
+
+The settings sit at the top of the loader:
+
+```lua
+local Config = {
+    Version = "1.2.0",        -- loader build, shown on the card
+    Base = ".../Voodoo",      -- folder with Voodoo.lua and the menu
+    Mirror = "...",           -- second host for the retries
+    Library = "/Voodoo.lua",
+    Menu = "/example.lua",    -- false loads the library only
+    Required = "1.8.0",       -- build the menu expects
+    Card = true,              -- false skips the card entirely
+    Scale = true,             -- fit the card to the viewport
+    Retries = 3,
+    MinimumShow = 1.1,        -- keep a fast load on screen this long
+    OnReady = nil,            -- function(Library) before the menu starts
+}
+```
+
+Press **R** to retry a failed download and **Escape** to drop the card. A failed
+download names the URL it tried, so a wrong path shows in the card, not only in
+the console.
+
+The card sits below the library's splash, so the intro still plays when the
+loader hands over. The menu is started with `getgenv().Voodoo` already set, so it
+reuses the library the loader downloaded instead of fetching it again. The
+loader also publishes `getgenv().VoodooLoader` (`Version`, `Required`, `State`,
+`Library`, `Error`, `Started`, `Finished`), so another script can see what
+happened.
+
+## Loading card
+
+For your own slow work after the menu is up — fetching a module, building a list,
+waiting for an asset — the library draws a small blocking card:
+
+```lua
+local card = Library:Loading({ Title = "Fetching data" })
+card:Step("Downloading", 0.35)
+card:Step("Parsing", 0.7)
+card:SetProgress(0.9, "Almost done")
+card:Close(function() print("card gone") end)
+```
+
+| Member | Meaning |
+| --- | --- |
+| `Card:Step(text, progress)` | set the caption, the bar, or both |
+| `Card:SetProgress(value, text)` | 0 to 1; the percentage follows |
+| `Card:SetText(text)` / `:SetTitle(text)` / `:SetHint(text)` | change one line |
+| `Card:GetProgress()` / `:IsOpen()` / `:GetElapsed()` | read the state |
+| `Card:Close(callback)` | fade out, then run the callback |
+| `Card:Destroy()` | remove it at once, no fade |
+
+Options: `Title`, `Text`, `Progress`, `Hint`, and `Cancel` — a function bound to
+Escape that runs before the card closes. A live clock counts the seconds the
+card has been open. Only one card is live at a time: a
+second `Library:Loading` replaces the first. `Library:Unload()` removes the card
+too.
+
+## Tabs and containers
+
+```lua
+local Main = Window:Tab({ Title = "Main", Icon = "star" })
+local Combat = Main:Section({ Title = "Combat" })
+Combat:Toggle({ Title = "Aimbot", Default = false, Callback = print })
+```
+
+* `Tab:Section({ Title = "..." })` creates a card. Every element created on the
+  tab afterwards lands in that card; `Tab:Toggle(...)` before any section creates
+  an unnamed card automatically.
+* `Tab:Tabbox({ Title = "..." })` returns a tabbox; `Tabbox:Tab("Name")` returns
+  a page that accepts every element method.
+* `Section` and tabbox pages expose the same element methods as a tab.
+* Every alias exists: `:AddToggle`, `:CreateToggle`, `:Groupbox`, `:TextBox`, ...
+* Tabs are side tabs: an icon tile, a label that slides on hover, a pressed-in
+  squish and one accent rail that glides between rows. `Height` on a tab is
+  honoured and the rail follows it.
+
+## Elements
+
+Value elements (toggle, slider, dropdown, input, keybind, colour picker, progress)
+return an object with `:Set(value, silent)`, `:Get()` and `.Value`. Layout and
+feedback elements have their own helpers instead. Every element has:
+
+| Member | Meaning |
+| --- | --- |
+| `:Destroy()` | remove the row and its registrations |
+| `:SetVisible(bool)` / `:IsVisible()` | hide or show the row without losing its value |
+| `.Flag` | flag used by configs and `Library:Get` (nil when opted out) |
+| `.RowFrame` | the frame that holds the row |
+
+Flags are generated from the title when you do not pass one (`"Walk Speed"` →
+`walk_speed`); generated flags are unique. Pass `Flag = "my_flag"` to control it
+(reusing an explicit flag overwrites the previous owner), or
+`Flag = false` to opt out.
+
+### Toggle
+
+```lua
+local aimbot = Combat:Toggle({
+    Title = "Aimbot",
+    Desc = "Holds the camera on the closest target",
+    Default = false,
+    Keybind = Enum.KeyCode.E,        -- optional docked keybind
+    KeybindMode = "Toggle",
+    Callback = function(state) end,
+})
+aimbot:Toggle()
+aimbot:AddKeybind(Enum.KeyCode.Q, "Hold")
+```
+
+### Slider
+
+```lua
+Combat:Slider({
+    Title = "FOV",
+    Min = 10, Max = 400, Default = 120, Step = 1,
+    Suffix = "°",                     -- shown in the value box
+    Decimals = 0,                     -- or leave it derived from Step
+    Format = function(value) return value .. "°" end,  -- optional
+    Callback = function(value) end,
+})
+```
+Click the value box to type an exact number; drag the track or the knob
+otherwise: `:Set(n)`, `:Get()`, `:SetMinMax(min, max)`, `:SetStep(step)`. Hold
+**Shift** while dragging for tenth-of-a-step precision and **Ctrl** for
+multi-step jumps; the precise value survives the release.
+
+### Dropdown / MultiDropdown
+
+```lua
+Combat:Dropdown({
+    Title = "Aim part",
+    Values = { "Head", "Torso", "Nearest" },   -- array or { Label = value } map
+    Default = "Head",
+    Search = true,                    -- only shown automatically above 7 options
+    Callback = function(value) end,
+})
+
+Combat:MultiDropdown({
+    Title = "Hitboxes",
+    Values = { "Head", "Torso", "Arms" },
+    Default = { "Head" },
+    Callback = function(values) end,  -- a fresh array of selected values
+})
+```
+Methods: `:Set(value)`, `:Get()`, `:Refresh(newValues)`, `:Open()`, `:Close()`,
+`:IsOpen()`, `:SelectAll()`, `:Clear()`. Multi dropdowns also get Select All /
+Clear buttons inside the popup.
+
+### Input
+
+```lua
+Misc:Input({
+    Title = "Webhook",
+    Placeholder = "https://...",
+    Default = "",
+    Numeric = false,
+    Live = false,           -- true calls the callback on every keystroke
+    MaxLength = 200,
+    Callback = function(text) end,
+})
+```
+Methods: `:Set(text)`, `:Get()`, `:SetPlaceholder(text)`, `:Focus()`, `:Clear()`.
+
+### Keybind
+
+```lua
+Combat:Keybind({
+    Title = "Aim key",
+    Default = Enum.KeyCode.E,
+    Mode = "Toggle",        -- Toggle | Hold | Always
+    Callback = function(state) end,
+})
+```
+
+* **Toggle** flips a state on each press.
+* **Hold** calls back `true` while held, `false` on release.
+* **Always** calls back `true` on press only (one-shot).
+
+Click the key box, then press a key or mouse button. Escape clears the bind.
+Methods: `:SetKey`, `:GetKey`, `:SetMode`, `:GetMode`, `:SetState`, `:GetState`,
+`:IsActive`, `:Fire`.
+
+Toggles create synced keybinds with `Toggle:AddKeybind(key, mode)`.
+
+### Colour picker
+
+```lua
+Visuals:ColorPicker({
+    Title = "Box colour",
+    Default = Color3.fromRGB(255, 255, 255),
+    Alpha = true,
+    DefaultAlpha = 1,
+    Callback = function(color, alpha) end,
+})
+```
+The popup has an HSV square, hue bar, alpha bar, hex input, copy button and
+sixteen presets. Methods: `:Set(color, alpha)`, `:Get()`, `:GetAlpha()`,
+`:SetColor(color)`, `:Open()`, `:Close()`.
+
+### Buttons, labels and the rest
+
+```lua
+Tab:Button({ Title = "Run", Desc = "optional", Icon = nil, Callback = fn })
+Tab:Button({ Title = "Save", Style = "Accent", Icon = "save", Callback = fn })
+Tab:Button({ Title = "Delete", Style = "Danger", Callback = fn })
+Tab:Button({ Title = "Advanced", Style = "Ghost", Callback = fn })
+Tab:Label("small muted text")
+Tab:Paragraph({ Title = "About", Content = "A longer explanation." })
+Tab:Divider("Section name")
+Tab:Space(12)
+Tab:Image({ Image = "rbxassetid://0", Height = 120 })
+Tab:Progress({ Title = "Loading", Value = 0.4, Text = "40%" })
+Tab:PlayerList({ Title = "Players", Height = 180, Search = true,
+                 Callback = function(player) end })
+```
+
+`Style` picks a palette role: `Default` (surface), `Accent` (the primary action),
+`Danger` (destructive) or `Ghost` (outline only). `Accent` and `Danger` carry a
+lit top edge and follow a later accent change. An explicit `Color` still sets
+the exact background and wins over the style.
+
+`Progress:Set(value, label, silent)` also takes an optional label; a boolean in
+the second position is treated as the silent flag.
+
+The player list shows avatar, display name, username, team colour and a live
+health bar; left click fires the callback, right click copies the username.
+Methods: `:Refresh()`, `:GetPlayers()`, `:SetHeight(n)`.
+
+## Library API
+
+```lua
+Library:Notify({ Title = "Hi", Content = "There", Type = "Success", Duration = 4 })
+Library:Dialog({ Title = "Sure?", Content = "...", Buttons = { "Yes", "No" },
+                 Callback = function(index) end })
+Library:Confirm({ Title = "Sure?", Content = "...", Callback = fn })
+
+Library:SetTheme("Midnight")        Library:GetTheme()
+-- SetWatermark(true, "text") keeps that text across visibility toggles;
+-- SetWatermark(true, false) returns to the built-in FPS/ping readout.
+Library:AddTheme("Mine", colors)    Library:SetAccent(color)
+Library:SetScale(1.1)               Library:GetScale()
+Library:SetAnimations(true)         Library:GetAnimations()
+Library:ToggleAnimations()          Library:SetAnimationSpeed(1)
+Library:SetBlur(true)              Library:SetWatermark(true)
+Library:SetKeybindList(true)       Library:ToggleKeybindList()
+Library:PlaySplash(fn)             Library:SetSplash(true)
+Library:SetSplashText("Hub", "By me")
+Library:Loading({ Title = "Work" })  -- blocking card; see Loading card
+
+Library:Get("walk_speed")           Library:Set("walk_speed", 32)
+Library:GetElement("walk_speed")    Library:GetElements()
+Library:FindElements("aim")         Library:GetFlags()
+
+Library:SaveConfig("pvp")           Library:LoadConfig("pvp")
+Library:ListConfigs()               Library:DeleteConfig("pvp")
+Library:EnableAutoSave("pvp", 30)   Library:SetConfigFolder("MyHub/configs")
+Library:Copy(text, label)           Library:OnUnload(fn)   Library:Unload()
+```
+
+`Notify` types: `Info`, `Success`, `Warning`, `Error`. Notifications stack in the
+top-right corner, pause their timer on hover and queue beyond five.
+
+## Motion
+
+Every transition in the library — the startup splash with its orbit, clouds and
+load captions, the window drop-in, sidebar and tab stagger, show/hide, tab
+indicator slides, page crossfades and card cascades, dropdown and colour popups,
+dialogs, notifications and their closing gap, tooltips, section accordions,
+toggle knobs, slider fills, button ripples and hover sheens, row label leans,
+tab hover slides, the lift and tilt while the window is carried, the slider halo
+and the search field's focus glow — runs through one shared table:
+
+```lua
+Library:SetAnimations(false)      -- instant: final values applied immediately
+Library:SetAnimations(true)       -- back on (the default)
+Library:ToggleAnimations()
+Library:SetAnimationSpeed(1.5)    -- 1 is default, higher is faster (0.25–3)
+Library:GetAnimationSpeed()
+```
+
+`Library.Motion` exposes the presets used internally (`Fast`, `Base`, `Slow`,
+`Ease`, `Soft`, `Pop`) plus `To(instance, properties, seconds, style)`,
+`Pop(instance, from, seconds)`, `Shine(instance, color)`,
+`Cascade(container, from, step, seconds, maxItems)`, `Duration(seconds)` and
+`After(seconds, fn)`, so your own code can move at the same rhythm. `To` takes unscaled seconds and
+applies the multiplier itself; `Duration` returns the scaled length and `After`
+schedules a callback on that same clock, which is how the library keeps
+"restore the layout after the tween" steps in sync at any speed. With animations
+off every helper writes its final value instead of tweening, so nothing can be
+left half-finished.
+
+The speed multiplier is visual only: a notification keeps its real `Duration`
+and keeps pausing on hover even with animations off.
+
+## Themes
+
+`Voodoo`, `Midnight`, `Amethyst`, `Ocean`, `Rose`, `Forest`, `Blood`,
+`Graphite`, `Mono`, `Light`.
+
+`Library.Themes` holds each palette. A theme is a table of colours keyed
+`Background`, `Sidebar`, `Panel`, `PanelAlt`, `Hover`, `Outline`, `Divider`,
+`Text`, `Muted`, `Dim`, `Accent`, `Success`, `Warning`, `Danger`, `Shadow`,
+`Overlay`, `InputBg`, `Selection`, `Scrollbar`, `ScrollbarThumb`.
+
+## Configs
+
+Elements with a flag are saved automatically. Custom elements can provide:
+
+```lua
+function element.SaveValue(self) return { ... } end
+function element.LoadValue(self, value) end
+```
+
+Configs are JSON files in `Voodoo/configs/<name>.json` inside the executor
+workspace (the folder is created on demand). Without file IO the library keeps
+configs in memory so the buttons still work. The config also stores the theme,
+accent, UI scale, animation on/off and speed, blur, watermark, keybind-list
+state, window size and window position (re-clamped to the screen on load).
+
+## Behaviour worth knowing
+
+* Callbacks run in `pcall`; an error is printed and shown as a notification,
+  never breaking the UI.
+* `RightShift` toggles the window by default; clicking the ✖ closes it.
+* The first tab you create takes the opening selection from the built-in
+  Settings tab, so the menu opens on your page, not on Settings.
+* The startup splash can be skipped with a click or any key, and replays from
+  Settings → Interface → Replay Intro.
+* Drag the title bar, logo, sidebar, user card or the empty part of the tab
+  rail to move the window anywhere on screen; a small threshold means a click
+  on a tab still selects it instead of nudging the window. Bring the window
+  within a few pixels of an edge and it snaps flush. Double-click the title bar
+  to fill the screen and double-click again to restore. Drag the ◢ corner to
+  resize.
+* Section headers fold their card with an accordion animation; click the ▾.
+* The sidebar search filters every tab and flagged element; results jump to the
+  element and flash it. **Ctrl+F** jumps into the field, **Escape** clears it.
+* **Ctrl+Tab** cycles tabs and **Ctrl+Shift+Tab** goes back. The topmost visible
+  window owns the shortcut, just like Ctrl+F.
+* Hovering a row leans its label toward the control; hovering a button sends one
+  narrow band of light across it.
+* Missing executor functions (`gethui`, `protect_gui`, file IO, clipboard)
+  degrade gracefully; the library still loads in plain Studio.
+* `Library:Unload()` removes every GUI, connection, blur effect and global it
+  created.
+
+## Limits
+
+* Element behaviour depends on the executor exposing `UserInputService`,
+  `TweenService` and the standard services; these are available everywhere.
+* The library does not ship game-specific logic (aimbots, ESP, farms). It is the
+  interface layer; the callbacks are yours.
+* Icons are optional. Pass an `rbxassetid://` URL for an image icon or one of the
+  glyph names in `Library.Icons` for a text icon.

@@ -3,7 +3,7 @@
 		V O O D O O   —   a complete, self-contained Roblox UI library
 	═══════════════════════════════════════════════════════════════════════════
 
-	Version : 1.7.0
+	Version : 1.8.0
 	Style   : Voodoo — dark glass, sliding tab indicator, dense rows, accent
 	          button styles, floating dropdowns, HSV colour picker, configs,
 	          keybind manager.
@@ -12,9 +12,10 @@
 	          cascades; popups, dialogs, notifications, hover sheens, accordions
 	          and element transitions all run on one shared motion table;
 	          Library:SetAnimations(false) applies every final value immediately.
-	Loader  : Voodoo/loader.lua is a small bootstrap script. It draws its own
-	          progress card, fetches this file with retries and a cache-bust,
-	          checks the build, then runs it and a menu script.
+	Loader  : Loader/loader.lua is a small bootstrap script in its own folder.
+	          It draws its own progress card, fetches this file with retries and
+	          a cache-bust, checks the build, then runs it and a menu script.
+	          Loader/bootstrap.lua is the one paste that starts that loader.
 	Loading : Library:Loading({ Title = "..." }) returns a card you drive with
 	          :Step(text, progress) and :Close(); use it for your own slow work.
 	Made for: executors (Solara / Wave / Delta / Fluxus / Synapse) and Studio.
@@ -26,11 +27,13 @@
 	Or run the loader, which fetches that file with retries, shows a progress
 	card, then runs it plus a menu:
 
-		loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Voodoo/loader.lua"))()
+		loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Loader/loader.lua"))()
+
+	Loader/bootstrap.lua holds that same line, so it can be run as a script.
 
 		local Window = Library:Window({
 			Title = "VOODOO",
-			Subtitle = "v1.7.0 — made by you",
+			Subtitle = "v1.8.0 — made by you",
 			Icon = "rbxassetid://0",
 			ToggleKey = Enum.KeyCode.RightShift,
 			Theme = "Voodoo",                 -- see Library.Themes
@@ -78,7 +81,7 @@
 local V = {}
 
 V.Name = "Voodoo"
-V.Version = "1.7.0"
+V.Version = "1.8.0"
 V.Build = "2026.12.09"
 V.Debug = false
 
@@ -3080,6 +3083,17 @@ function Loading:SetProgress(value, text)
 	return self
 end
 
+function Loading:SetHint(text)
+	if self.HintLabel and not self.Closed then
+		self.HintLabel.Text = tostring(text or "")
+	end
+	return self
+end
+
+function Loading:GetElapsed()
+	return (self.Opened and (os.clock() - self.Opened)) or 0
+end
+
 function Loading:Step(text, progress)
 	if progress ~= nil then
 		return self:SetProgress(progress, text)
@@ -3198,6 +3212,7 @@ function V.CreateLoading(options)
 	local handle = setmetatable({
 		Progress = 0,
 		Closed = false,
+		Opened = os.clock(),
 		Options = options,
 		Pieces = {},
 	}, Loading)
@@ -3374,7 +3389,7 @@ function V.CreateLoading(options)
 		Name = "Hint",
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(20, 94),
-		Size = UDim2.new(1, -40, 0, 12),
+		Size = UDim2.new(1, -130, 0, 12),
 		Font = V.Font,
 		TextSize = 10,
 		TextColor3 = V.Theme.Colors.Dim,
@@ -3384,12 +3399,33 @@ function V.CreateLoading(options)
 	})
 	V.BindTheme(hintLabel, "TextColor3", "Dim")
 	hintLabel.Parent = card
+	handle.HintLabel = hintLabel
+
+	-- A live clock answers the first question a blocked user asks: how long has
+	-- this been running? The hint keeps the left side, the clock the right.
+	local clockLabel = V.Util.New("TextLabel", {
+		Name = "Elapsed",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -20, 0, 94),
+		Size = UDim2.fromOffset(90, 12),
+		Font = V.FontMono,
+		TextSize = 10,
+		TextColor3 = V.Theme.Colors.Dim,
+		Text = "0.0s",
+		TextXAlignment = Enum.TextXAlignment.Right,
+		ZIndex = 883,
+	})
+	V.BindTheme(clockLabel, "TextColor3", "Dim")
+	clockLabel.Parent = card
+	handle.ClockLabel = clockLabel
 
 	handle.Pieces = {
 		{ titleLabel, "TextTransparency" },
 		{ textLabel, "TextTransparency" },
 		{ percentLabel, "TextTransparency" },
 		{ hintLabel, "TextTransparency" },
+		{ clockLabel, "TextTransparency" },
 		{ card, "BackgroundTransparency" },
 		{ cardStroke, "Transparency" },
 		{ ringStroke, "Transparency" },
@@ -3433,6 +3469,7 @@ function V.CreateLoading(options)
 			ring.Rotation = (wave * 230) % 360
 			dot.BackgroundTransparency = 0.05 + math.sin(wave * 5) * 0.12
 			sheen.Position = UDim2.new(-0.4 + ((wave * 0.55) % 1) * 1.8, 0, 0.5, 0)
+			clockLabel.Text = string.format("%.1fs", os.clock() - (handle.Opened or started))
 		end)
 	end
 

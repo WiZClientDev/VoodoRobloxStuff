@@ -15,13 +15,16 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="${1:-${VOODOO_REPO:-$HERE/../VoodoRobloxStuff}}"
 BRANCH="${VOODOO_BRANCH:-main}"
 
-SOURCES=(scripts/Voodoo.lua scripts/example.lua scripts/loader.lua README.md)
-TARGETS=(Voodoo.lua example.lua loader.lua README.md)
+# Published paths are explicit now that the loader has its own folder.
+SOURCES=(scripts/Voodoo.lua scripts/example.lua loader/loader.lua loader/bootstrap.lua README.md)
+TARGETS=(Voodoo/Voodoo.lua Voodoo/example.lua Loader/loader.lua Loader/bootstrap.lua README.md)
+# Paths the old layout left behind; the next publish removes them.
+STALE=(Voodoo/README.md Voodoo/loader.lua)
 # Published at the clone root, so the repo copy of the tool is the tested one.
 SELF=publish.sh
 # Every published file: workspace source and clone destination, same order.
 ALL_SOURCES=("${SOURCES[@]}" "$SELF")
-PATHS=("${TARGETS[@]/#/Voodoo/}" "$SELF")
+PATHS=("${TARGETS[@]}" "$SELF")
 
 fail() { printf 'publish: %s\n' "$*" >&2; exit 1; }
 say() { printf '%s\n' "$*"; }
@@ -30,10 +33,12 @@ usage() {
 	cat <<'EOF'
 usage: ./publish.sh [clone-path]
 
-Copies scripts/Voodoo.lua, scripts/example.lua, scripts/loader.lua and README.md
-into <clone>/Voodoo/ and this script to <clone>/publish.sh, refuses unless every
-file matches the workspace byte for byte and the clone is on the published
-branch, then commits and pushes.
+Copies scripts/Voodoo.lua and scripts/example.lua into <clone>/Voodoo/,
+loader/loader.lua and loader/bootstrap.lua into <clone>/Loader/, README.md to
+the clone root and this script to <clone>/publish.sh. It removes the files the
+old layout left in <clone>/Voodoo/, refuses unless every copy matches the
+workspace byte for byte and the clone is on the published branch, then commits
+and pushes.
 
   clone-path       clone of VoodoRobloxStuff (default: ../VoodoRobloxStuff)
   VOODOO_REPO      same, as an environment variable
@@ -105,15 +110,24 @@ copy_and_compare() { # $1 workspace file, $2 clone file, $3 label
 
 mismatch=0
 for i in "${!ALL_SOURCES[@]}"; do
+	mkdir -p -- "$REPO/$(dirname -- "${PATHS[$i]}")"
 	copy_and_compare "$HERE/${ALL_SOURCES[$i]}" "$REPO/${PATHS[$i]}" "${PATHS[$i]}" || mismatch=1
 done
 [ "$mismatch" -eq 0 ] || fail "the copy does not match the workspace; refusing to commit or push"
 
-say "copied: ${TARGETS[*]} -> $REPO/Voodoo"
+say "copied: ${TARGETS[*]} -> $REPO"
 say "copied: $SELF -> $REPO"
 
 # ── stage, then prove git would store the workspace bytes exactly ─────────────
 cd "$REPO"
+# The loader moved out of Voodoo/ in 1.8.0: drop the old copies so the repo has
+# one loader, not two that drift apart.
+for path in "${STALE[@]}"; do
+	if [ -e "$path" ] && [ -n "$(git ls-files -- "$path")" ]; then
+		git rm -q -f -- "$path" || fail "could not remove the old $path"
+		say "removed: $path (moved)"
+	fi
+done
 git add -- "${PATHS[@]}"
 # A POSIX clone has to be able to run the published tool: ./publish.sh
 git update-index --chmod=+x "$SELF" || fail "could not mark $SELF executable in the index"
@@ -144,7 +158,7 @@ else
 	# paths from the working tree, which drops an index-only mode change such as
 	# the +x on publish.sh and then fails with "nothing to commit".
 	EXCLUDES=()
-	for path in "${PATHS[@]}"; do EXCLUDES+=(":(exclude)$path"); done
+	for path in "${PATHS[@]}" "${STALE[@]}"; do EXCLUDES+=(":(exclude)$path"); done
 	extra="$(git diff --cached --name-only -- . "${EXCLUDES[@]}")"
 	if [ -n "$extra" ]; then
 		git reset -q -- "${PATHS[@]}" 2>/dev/null || true
@@ -153,7 +167,7 @@ else
 	version="$(sed -n 's/^V\.Version = "\([^"]*\)".*/\1/p' "$HERE/scripts/Voodoo.lua" | head -n 1)"
 	version="${version:-dev}"
 	message="Publish Voodoo $version"
-	if git diff --cached --quiet -- "${TARGETS[@]/#/Voodoo/}"; then
+	if git diff --cached --quiet -- "${TARGETS[@]}"; then
 		message="Publish Voodoo tooling $version"
 	fi
 	git commit -q -m "$message"
@@ -190,7 +204,7 @@ if [ "$ahead" -gt 0 ]; then
 	say "commits to publish:"
 	git log --oneline --no-decorate "$range" | sed 's/^/  /'
 	for sha in $(git rev-list "$range"); do
-		if ! git diff-tree -m --no-commit-id --name-only -r "$sha" | grep -qE "^(Voodoo/|$SELF\$)"; then
+		if ! git diff-tree -m --no-commit-id --name-only -r "$sha" | grep -qE "^(Voodoo/|Loader/|$SELF\$)"; then
 			unrelated="$unrelated $(git rev-parse --short "$sha")"
 		fi
 	done
@@ -223,6 +237,7 @@ case "$origin_url" in
 esac
 slug="${slug%.git}"
 if [ -n "$slug" ]; then
-	say "raw: https://raw.githubusercontent.com/$slug/$BRANCH/Voodoo/"
+	say "raw: https://raw.githubusercontent.com/$slug/$BRANCH/"
+	say "     (Voodoo/ for the library, Loader/ for the bootstrap)"
 fi
 say "note: raw.githubusercontent.com caches for about five minutes; verify after that"

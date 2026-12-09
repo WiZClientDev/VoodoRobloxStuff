@@ -3,42 +3,58 @@
 		V O O D O O   L O A D E R
 	═══════════════════════════════════════════════════════════════════════════
 
-	One short script to run. It fetches Voodoo.lua with retries, shows a small
-	progress card while it works, checks the build, and then starts the library
-	and a menu script. Nothing here is required to use the library — you can
-	still load Voodoo.lua directly — but this wrapper gives a slow or blocked
-	download a visible progress card, a mirror and a Retry button.
+	`Loader/loader.lua` — one paste to start Voodoo. It fetches Voodoo.lua with
+	retries, shows a small progress card while it works, checks the build, then
+	starts the library and a menu script. Nothing here is needed to use the
+	library: Voodoo.lua still runs on its own. This wrapper gives a slow, blocked
+	or stale download a visible card, a second host and a Retry button.
 
-	Run it with an executor:
+	Run it directly:
 
-		loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Voodoo/loader.lua"))()
+		loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Loader/loader.lua"))()
 
-	Change the table below to point the loader at your own copy:
+	Or run `Loader/bootstrap.lua`, which holds that same line and turns a failed
+	download of the loader itself into a readable message.
 
-		Base      folder that holds Voodoo.lua and the menu
-		Menu      menu file inside that folder (false = load the library only)
-		Required  build the menu expects, shown when the download differs
-		Card      false = no progress card, load straight away
-		Retries   download attempts per file before the card shows an error
+	Settings sit in Config below:
 
-	The loader always uses a cache-busting query, so a fresh push is not
-	served from a stale CDN copy.
+		Base         folder with Voodoo.lua and the menu
+		Mirror       second host used for every retry
+		Library      library file inside Base
+		Menu         menu file inside Base (false = library only)
+		Required     build this loader and the menu expect
+		Retries      download attempts per file before the card shows the error
+		Card         false = no progress card, load straight away
+		MinimumShow  hold a fast load on screen this long
+		OnReady      optional function(Library) run before the menu starts
+
+	Every download uses a cache-busting query, so a fresh push is not served
+	from a stale CDN copy.
 	═══════════════════════════════════════════════════════════════════════════
 ]]
 
 local Config = {
+	Version = "1.2.0",
 	Base = "https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Voodoo",
 	Mirror = "https://cdn.jsdelivr.net/gh/WiZClientDev/VoodoRobloxStuff@main/Voodoo",
 	Library = "/Voodoo.lua",
 	Menu = "/example.lua",
-	Required = "1.7.0",
+	Required = "1.8.0",
 	Title = "Voodoo",
 	Subtitle = "loader",
 	Accent = Color3.fromRGB(139, 92, 246),
+	Danger = Color3.fromRGB(232, 96, 96),
+	Surface = Color3.fromRGB(16, 16, 20),
+	Outline = Color3.fromRGB(48, 48, 58),
+	Text = Color3.fromRGB(236, 236, 244),
+	Muted = Color3.fromRGB(150, 150, 164),
+	Dim = Color3.fromRGB(110, 110, 124),
 	Card = true,
+	Scale = true,
 	Retries = 3,
 	RetryDelay = 0.7,
 	MinimumShow = 1.1,
+	OnReady = nil,
 }
 
 -- ── small helpers ──────────────────────────────────────────────────────────
@@ -58,6 +74,16 @@ local RunService = service("RunService")
 local UserInputService = service("UserInputService")
 local Players = service("Players")
 
+local function clamp(value, low, high)
+	if value < low then
+		return low
+	end
+	if value > high then
+		return high
+	end
+	return value
+end
+
 local function sleep(seconds)
 	if task and task.wait then
 		task.wait(seconds)
@@ -66,7 +92,7 @@ local function sleep(seconds)
 	end
 end
 
-local function tween(instance, properties, seconds)
+local function tween(instance, properties, seconds, style)
 	if not instance then
 		return nil
 	end
@@ -79,7 +105,7 @@ local function tween(instance, properties, seconds)
 		return nil
 	end
 	local ok, created = pcall(function()
-		return TweenService:Create(instance, TweenInfo.new(seconds or 0.2, Enum.EasingStyle.Quad), properties)
+		return TweenService:Create(instance, TweenInfo.new(seconds or 0.2, style or Enum.EasingStyle.Quad), properties)
 	end)
 	if ok and created then
 		pcall(function()
@@ -108,6 +134,14 @@ local function make(className, properties, parent)
 		instance.Parent = parent
 	end
 	return instance
+end
+
+local function shortened(value, limit)
+	local text = tostring(value or "")
+	if #text > limit then
+		return text:sub(1, limit - 3) .. "..."
+	end
+	return text
 end
 
 -- Try every download function an executor may expose, in the usual order.
@@ -176,42 +210,36 @@ local function looksLikeSource(body)
 	return true
 end
 
-local function fetchFile(path, label, onProgress)
-	local bases = { Config.Base }
-	if Config.Mirror and Config.Mirror ~= "" then
-		table.insert(bases, Config.Mirror)
-	end
-	local attempts = math.max(1, tonumber(Config.Retries) or 1)
-	local lastError
-	for attempt = 1, attempts do
-		local base = bases[((attempt - 1) % #bases) + 1]
-		local url = bust(base .. path)
-		if onProgress then
-			onProgress(label, (attempt - 1) / attempts)
-		end
-		local body, err = httpGet(url)
-		if body then
-			local ok, reason = looksLikeSource(body)
-			if ok then
-				return body
-			end
-			lastError = reason
-		else
-			lastError = err
-		end
-		if attempt < attempts then
-			sleep(Config.RetryDelay)
-		end
-	end
-	return nil, "could not download " .. label .. ": " .. tostring(lastError)
-end
-
 local function compile(source, label)
 	local chunk, err = loadstring(source)
 	if not chunk then
 		return nil, label .. " did not compile: " .. tostring(err)
 	end
 	return chunk
+end
+
+local state = { running = false, card = nil }
+
+local function environment()
+	return (getgenv and getgenv()) or _G
+end
+
+local function setRecord(fields)
+	local env = environment()
+	if not env then
+		return nil
+	end
+	local record = env.VoodooLoader
+	if type(record) ~= "table" then
+		record = {}
+		env.VoodooLoader = record
+	end
+	record.Version = Config.Version
+	record.Required = Config.Required
+	for key, value in pairs(fields or {}) do
+		record[key] = value
+	end
+	return record
 end
 
 -- ── progress card ──────────────────────────────────────────────────────────
@@ -231,7 +259,13 @@ function Card.new()
 		return nil
 	end
 
-	local self = setmetatable({ Gui = gui, Progress = 0, Closed = false }, Card)
+	local self = setmetatable({
+		Gui = gui,
+		Progress = 0,
+		Closed = false,
+		Failed = false,
+		Opened = os.clock(),
+	}, Card)
 
 	self.Overlay = make("TextButton", {
 		Name = "Overlay",
@@ -246,17 +280,17 @@ function Card.new()
 
 	local card = make("Frame", {
 		Name = "Card",
-		BackgroundColor3 = Color3.fromRGB(16, 16, 20),
+		BackgroundColor3 = Config.Surface,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(352, 138),
+		Size = UDim2.fromOffset(360, 152),
 	}, self.Overlay)
 	self.Card = card
 	if card then
 		make("UICorner", { CornerRadius = UDim.new(0, 12) }, card)
-		make("UIStroke", {
-			Color = Color3.fromRGB(48, 48, 58),
+		self.Stroke = make("UIStroke", {
+			Color = Config.Outline,
 			Thickness = 1,
 			Transparency = 0.25,
 		}, card)
@@ -269,21 +303,60 @@ function Card.new()
 		if lift then
 			make("UICorner", { CornerRadius = UDim.new(0, 2) }, lift)
 		end
+
+		-- A small viewport scale keeps the card readable on a phone screen and
+		-- stops it from looking lost on a large monitor.
+		if Config.Scale then
+			local viewport = nil
+			pcall(function()
+				local camera = workspace.CurrentCamera
+				viewport = camera and camera.ViewportSize or nil
+			end)
+			local target = 1
+			if viewport and viewport.Y and viewport.Y > 0 then
+				target = clamp(viewport.Y / 900, 0.85, 1.2)
+			end
+			self.Scale = make("UIScale", { Scale = target }, card)
+			if self.Scale then
+				self.Scale.Scale = target * 0.94
+			end
+		end
 	end
 
 	-- Ring: a rounded frame with an accent stroke and one dot on its top edge.
-	-- The dot rides the ring when the frame rotates.
+	-- The dot rides the ring when the frame rotates. It sits around the mark.
+	local mark = make("Frame", {
+		Name = "Mark",
+		BackgroundColor3 = Config.Accent,
+		BackgroundTransparency = 0.78,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(20, 18),
+		Size = UDim2.fromOffset(32, 32),
+	}, card)
+	if mark then
+		make("UICorner", { CornerRadius = UDim.new(0, 10) }, mark)
+		make("TextLabel", {
+			Name = "Glyph",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			Font = Enum.Font.GothamBold,
+			TextSize = 16,
+			TextColor3 = Config.Accent,
+			Text = "V",
+		}, mark)
+	end
+
 	local ring = make("Frame", {
 		Name = "Ring",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(20, 20),
-		Size = UDim2.fromOffset(30, 30),
+		Position = UDim2.fromOffset(16, 14),
+		Size = UDim2.fromOffset(40, 40),
 	}, card)
 	self.Ring = ring
 	if ring then
 		make("UICorner", { CornerRadius = UDim.new(1, 0) }, ring)
-		make("UIStroke", { Color = Config.Accent, Thickness = 2, Transparency = 0.55 }, ring)
+		make("UIStroke", { Color = Config.Accent, Thickness = 1, Transparency = 0.6 }, ring)
 		local dot = make("Frame", {
 			Name = "Dot",
 			BackgroundColor3 = Config.Accent,
@@ -301,11 +374,11 @@ function Card.new()
 	self.Title = make("TextLabel", {
 		Name = "Title",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(62, 18),
-		Size = UDim2.new(1, -112, 0, 18),
+		Position = UDim2.fromOffset(66, 17),
+		Size = UDim2.new(1, -150, 0, 18),
 		Font = Enum.Font.GothamBold,
 		TextSize = 14,
-		TextColor3 = Color3.fromRGB(236, 236, 244),
+		TextColor3 = Config.Text,
 		Text = Config.Title,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, card)
@@ -314,8 +387,8 @@ function Card.new()
 		Name = "Percent",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -20, 0, 20),
-		Size = UDim2.fromOffset(48, 14),
+		Position = UDim2.new(1, -20, 0, 18),
+		Size = UDim2.fromOffset(56, 16),
 		Font = Enum.Font.Code,
 		TextSize = 11,
 		TextColor3 = Config.Accent,
@@ -326,11 +399,11 @@ function Card.new()
 	self.Status = make("TextLabel", {
 		Name = "Status",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(62, 40),
-		Size = UDim2.new(1, -112, 0, 28),
+		Position = UDim2.fromOffset(66, 37),
+		Size = UDim2.new(1, -150, 0, 30),
 		Font = Enum.Font.Gotham,
 		TextSize = 11,
-		TextColor3 = Color3.fromRGB(150, 150, 164),
+		TextColor3 = Config.Muted,
 		Text = "Starting",
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top,
@@ -339,9 +412,10 @@ function Card.new()
 
 	self.Track = make("Frame", {
 		Name = "Track",
-		BackgroundColor3 = Color3.fromRGB(42, 42, 52),
+		BackgroundColor3 = Config.Outline,
+		BackgroundTransparency = 0.35,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(20, 82),
+		Position = UDim2.fromOffset(20, 76),
 		Size = UDim2.new(1, -40, 0, 4),
 	}, card)
 	if self.Track then
@@ -373,13 +447,26 @@ function Card.new()
 	self.Hint = make("TextLabel", {
 		Name = "Hint",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(20, 98),
-		Size = UDim2.new(1, -40, 0, 14),
+		Position = UDim2.fromOffset(20, 86),
+		Size = UDim2.new(1, -150, 0, 12),
 		Font = Enum.Font.Gotham,
 		TextSize = 10,
-		TextColor3 = Color3.fromRGB(110, 110, 124),
-		Text = Config.Subtitle,
+		TextColor3 = Config.Dim,
+		Text = Config.Subtitle .. " v" .. Config.Version,
 		TextXAlignment = Enum.TextXAlignment.Left,
+	}, card)
+
+	self.Clock = make("TextLabel", {
+		Name = "Clock",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -20, 0, 86),
+		Size = UDim2.fromOffset(90, 12),
+		Font = Enum.Font.Code,
+		TextSize = 10,
+		TextColor3 = Config.Dim,
+		Text = "0.0s",
+		TextXAlignment = Enum.TextXAlignment.Right,
 	}, card)
 
 	self.Retry = make("TextButton", {
@@ -387,12 +474,12 @@ function Card.new()
 		BackgroundColor3 = Config.Accent,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -20, 0, 94),
-		Size = UDim2.fromOffset(74, 22),
+		Position = UDim2.new(1, -20, 0, 108),
+		Size = UDim2.fromOffset(84, 24),
 		Font = Enum.Font.GothamMedium,
 		TextSize = 11,
 		TextColor3 = Color3.fromRGB(255, 255, 255),
-		Text = "Retry",
+		Text = "Retry (R)",
 		AutoButtonColor = false,
 		Visible = false,
 	}, card)
@@ -405,9 +492,14 @@ function Card.new()
 		end)
 	end
 
-	-- A cached download can finish in 40 ms; hold the card for a moment so a
-	-- fast load does not flash a card nobody can read.
-	self.Opened = os.clock()
+	if self.Overlay then
+		self.Overlay.BackgroundTransparency = 1
+		tween(self.Overlay, { BackgroundTransparency = 0.45 }, 0.2)
+	end
+	if self.Scale then
+		tween(self.Scale, { Scale = clamp(self.Scale.Scale / 0.94, 0.85, 1.2) }, 0.3, Enum.EasingStyle.Back)
+	end
+
 	self:Spin()
 	return self
 end
@@ -422,14 +514,19 @@ function Card:Spin()
 			return
 		end
 		local wave = os.clock() - started
-		if self.Ring then
-			self.Ring.Rotation = (wave * 230) % 360
+		if not self.Failed then
+			if self.Ring then
+				self.Ring.Rotation = (wave * 230) % 360
+			end
+			if self.Dot then
+				self.Dot.BackgroundTransparency = 0.05 + math.sin(wave * 5) * 0.12
+			end
+			if self.Sheen then
+				self.Sheen.Position = UDim2.new(-0.4 + ((wave * 0.55) % 1) * 1.8, 0, 0.5, 0)
+			end
 		end
-		if self.Dot then
-			self.Dot.BackgroundTransparency = 0.05 + math.sin(wave * 5) * 0.12
-		end
-		if self.Sheen then
-			self.Sheen.Position = UDim2.new(-0.4 + ((wave * 0.55) % 1) * 1.8, 0, 0.5, 0)
+		if self.Clock then
+			self.Clock.Text = string.format("%.1fs", os.clock() - self.Opened)
 		end
 	end)
 end
@@ -437,6 +534,9 @@ end
 function Card:SetStatus(text, progress)
 	if self.Status then
 		self.Status.Text = tostring(text or "")
+		-- A caption that fades in reads as a new step, not as a flicker.
+		self.Status.TextTransparency = 0.4
+		tween(self.Status, { TextTransparency = 0 }, 0.2)
 	end
 	if progress ~= nil then
 		self:SetProgress(progress)
@@ -444,10 +544,17 @@ function Card:SetStatus(text, progress)
 	return self
 end
 
+function Card:SetHint(text)
+	if self.Hint then
+		self.Hint.Text = tostring(text or "")
+	end
+	return self
+end
+
 function Card:SetProgress(value)
-	value = math.max(0, math.min(1, tonumber(value) or 0))
+	value = clamp(tonumber(value) or 0, 0, 1)
 	self.Progress = value
-	if self.Percent then
+	if self.Percent and not self.Failed then
 		self.Percent.Text = math.floor(value * 100 + 0.5) .. "%"
 	end
 	if self.Fill then
@@ -458,22 +565,52 @@ end
 
 function Card:Fail(reason)
 	self.Failed = true
+	if self.Stroke then
+		self.Stroke.Color = Config.Danger
+		self.Stroke.Transparency = 0.1
+	end
 	if self.Hint then
-		self.Hint.Text = "Download failed"
+		self.Hint.Text = "Check your connection, then try again"
+		self.Hint.TextColor3 = Config.Danger
 	end
 	if self.Status then
-		self.Status.Text = tostring(reason or "Unknown error"):sub(1, 180)
-		self.Status.TextColor3 = Color3.fromRGB(232, 96, 96)
+		self.Status.Text = shortened(reason or "Unknown error", 150)
+		self.Status.TextColor3 = Config.Danger
+		self.Status.TextTransparency = 0
 	end
 	if self.Retry then
 		self.Retry.Visible = true
 	end
 	if self.Percent then
 		self.Percent.Text = "!"
-		self.Percent.TextColor3 = Color3.fromRGB(232, 96, 96)
+		self.Percent.TextColor3 = Config.Danger
 	end
 	if self.Ring then
 		self.Ring.Rotation = 0
+	end
+	return self
+end
+
+function Card:Reset()
+	self.Failed = false
+	self.Opened = os.clock()
+	if self.Stroke then
+		self.Stroke.Color = Config.Outline
+		self.Stroke.Transparency = 0.25
+	end
+	if self.Status then
+		self.Status.TextColor3 = Config.Muted
+	end
+	if self.Hint then
+		self.Hint.TextColor3 = Config.Dim
+		self.Hint.Text = Config.Subtitle .. " v" .. Config.Version
+	end
+	if self.Retry then
+		self.Retry.Visible = false
+	end
+	if self.Percent then
+		self.Percent.Text = "0%"
+		self.Percent.TextColor3 = Config.Accent
 	end
 	return self
 end
@@ -515,34 +652,34 @@ function Card:Close(callback)
 	if self.Card then
 		tween(self.Card, { BackgroundTransparency = 1 }, 0.2)
 	end
+	if self.Scale then
+		tween(self.Scale, { Scale = self.Scale.Scale * 0.96 }, 0.2)
+	end
 	sleep(0.22)
 	dispose()
 end
 
 -- ── run ────────────────────────────────────────────────────────────────────
 
-local running = false
-local card
 local run
 
 local function fail(reason)
-	warn("[Voodoo loader] " .. tostring(reason))
-	if card and card.Gui then
+	reason = tostring(reason or "unknown error")
+	warn("[Voodoo loader] " .. reason)
+	setRecord({ State = "failed", Error = reason })
+	local card = state.card
+	if card then
 		card:Fail(reason)
 		card.OnRetry = function()
-			card:Close(function()
-				card = nil
-				run()
-			end)
+			card:Reset()
+			run()
 		end
 	else
-		-- No card to draw in: at least put the reason in the console, and in a
-		-- toast when the library happens to be loaded already.
-		local env = (getgenv and getgenv()) or _G
+		local env = environment()
 		if env and env.Voodoo and env.Voodoo.Notify then
 			pcall(env.Voodoo.Notify, env.Voodoo, {
 				Title = "Voodoo loader",
-				Content = tostring(reason),
+				Content = shortened(reason, 160),
 				Type = "Error",
 				Duration = 8,
 			})
@@ -550,27 +687,66 @@ local function fail(reason)
 	end
 end
 
+-- One file: try Base, then the mirror on the next attempt, and report which
+-- URL failed so a wrong path is visible in the card.
+local function fetch(path, label, from, span)
+	local bases = { Config.Base }
+	if Config.Mirror and Config.Mirror ~= "" then
+		table.insert(bases, Config.Mirror)
+	end
+	local attempts = math.max(1, tonumber(Config.Retries) or 1)
+	local lastError, lastUrl
+	for attempt = 1, attempts do
+		local base = bases[((attempt - 1) % #bases) + 1]
+		lastUrl = base .. path
+		local card = state.card
+		if card then
+			local caption = "Fetching " .. label
+			if attempt > 1 then
+				caption = caption .. " · try " .. attempt .. " of " .. attempts
+			end
+			card:SetStatus(caption, (from or 0.1) + (span or 0.3) * ((attempt - 1) / attempts))
+		end
+		local body, err = httpGet(bust(lastUrl))
+		if body then
+			local ok, reason = looksLikeSource(body)
+			if ok then
+				return body
+			end
+			lastError = reason
+		else
+			lastError = err
+		end
+		if attempt < attempts then
+			sleep(Config.RetryDelay)
+		end
+	end
+	return nil, "could not download " .. label .. " (" .. tostring(lastUrl) .. "): " .. tostring(lastError)
+end
+
 function run()
-	if running then
+	if state.running then
 		return
 	end
-	running = true
+	state.running = true
+	setRecord({ State = "loading", Started = os.time() })
 
-	if Config.Card and not card then
-		card = Card.new()
+	if Config.Card and not state.card then
+		state.card = Card.new()
 	end
+	local card = state.card
 	local function status(text, progress)
 		if card then
 			card:SetStatus(text, progress)
 		end
 	end
 
-	status("Fetching the library", 0.08)
-	local source, err = fetchFile(Config.Library, "the library", function(_, fraction)
-		status("Fetching the library", 0.08 + fraction * 0.4)
-	end)
+	status("Preparing", 0.04)
+	print("[Voodoo loader] v" .. Config.Version .. " starting")
+
+	local source, err = fetch(Config.Library, "the library", 0.06, 0.42)
 	if not source then
-		running = false
+		state.running = false
 		fail(err)
 		return
 	end
@@ -578,53 +754,61 @@ function run()
 	status("Checking the download", 0.55)
 	local chunk, compileError = compile(source, "the library")
 	if not chunk then
-		running = false
+		state.running = false
 		fail(compileError)
 		return
 	end
 
-	status("Starting the library", 0.65)
+	status("Starting the library", 0.66)
 	local ok, Library = pcall(chunk)
 	if not ok or type(Library) ~= "table" then
-		running = false
+		state.running = false
 		fail("the library did not start: " .. tostring(Library))
 		return
 	end
 	if Config.Required and Library.Version ~= Config.Required then
 		warn("[Voodoo loader] downloaded " .. tostring(Library.Version) .. ", the menu expects " .. tostring(Config.Required))
-		status("Loaded v" .. tostring(Library.Version) .. " (menu expects " .. tostring(Config.Required) .. ")", 0.75)
+		status("Loaded v" .. tostring(Library.Version) .. " · menu expects " .. tostring(Config.Required), 0.74)
 	else
-		status("Loaded v" .. tostring(Library.Version), 0.75)
+		status("Loaded v" .. tostring(Library.Version), 0.74)
 	end
+	print("[Voodoo loader] library " .. tostring(Library.Version) .. " loaded")
 
 	-- The menu reuses this exact table: it checks getgenv().Voodoo first, so
 	-- the library is not downloaded a second time.
-	local env = (getgenv and getgenv()) or _G
+	local env = environment()
 	if env then
 		env.Voodoo = Library
 	end
 
+	if type(Config.OnReady) == "function" then
+		local readyOk, readyError = pcall(Config.OnReady, Library)
+		if not readyOk then
+			warn("[Voodoo loader] OnReady stopped: " .. tostring(readyError))
+		end
+	end
+
+	setRecord({ State = "ready", Library = tostring(Library.Version), Finished = os.time() })
+
 	if Config.Menu then
-		status("Fetching the menu", 0.82)
-		local menuSource, menuError = fetchFile(Config.Menu, "the menu")
+		status("Fetching the menu", 0.78)
+		local menuSource, menuError = fetch(Config.Menu, "the menu", 0.8, 0.14)
 		if not menuSource then
-			running = false
+			state.running = false
 			fail(menuError)
 			return
 		end
 		local menuChunk, menuCompileError = compile(menuSource, "the menu")
 		if not menuChunk then
-			running = false
+			state.running = false
 			fail(menuCompileError)
 			return
 		end
-		status("Opening the menu", 0.94)
+		status("Opening the menu", 0.97)
 		if card then
 			card:SetProgress(1)
-		end
-		if card then
 			card:Close(function()
-				card = nil
+				state.card = nil
 			end)
 		end
 		local menuOk, menuErr = pcall(menuChunk)
@@ -642,24 +826,30 @@ function run()
 	else
 		if card then
 			card:SetProgress(1)
+			status("Ready", 1)
 			card:Close(function()
-				card = nil
+				state.card = nil
 			end)
 		end
 	end
 
-	running = false
+	print("[Voodoo loader] done")
+	state.running = false
 end
 
-if UserInputService then
+if UserInputService and UserInputService.InputBegan then
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if processed then
+		if processed or not state.card or not state.card.Failed then
 			return
 		end
-		if card and card.Retry and card.Retry.Visible and input.KeyCode == Enum.KeyCode.R then
-			if card.OnRetry then
-				card.OnRetry()
+		if input.KeyCode == Enum.KeyCode.R then
+			if state.card.OnRetry then
+				state.card.OnRetry()
 			end
+		elseif input.KeyCode == Enum.KeyCode.Escape then
+			state.card:Close(function()
+				state.card = nil
+			end)
 		end
 	end)
 end
