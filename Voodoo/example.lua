@@ -36,7 +36,7 @@ local env = (getgenv and getgenv()) or _G
 -- The library build this menu is written against. A cached copy only counts if
 -- it is exactly this version: an older one lacks the current API and would fail
 -- halfway through the build, so it is replaced by the download instead.
-local REQUIRED = "1.10.0"
+local REQUIRED = "1.11.0"
 
 local Library = env.Voodoo
 if Library and Library.Version ~= REQUIRED then

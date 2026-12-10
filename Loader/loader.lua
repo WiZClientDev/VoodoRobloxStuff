@@ -5,9 +5,12 @@
 
 	`Loader/loader.lua` — one paste to start Voodoo. It fetches Voodoo.lua with
 	retries, shows a small progress card while it works, checks the build, then
-	starts the library and a menu script. Nothing here is needed to use the
-	library: Voodoo.lua still runs on its own. This wrapper gives a slow, blocked
-	or stale download a visible card, a second host and a Retry button.
+	starts the library and a menu script.
+
+	This file is also hardcoded inside Voodoo.lua: scripts/Voodoo.lua carries a
+	copy of it between its two loader markers, so every script that starts the
+	library gets this loader first. Edit this file, then run ./embed-loader.sh to
+	copy it in; publish.sh refuses to publish while the copy is old.
 
 	Run it directly:
 
@@ -34,12 +37,12 @@
 ]]
 
 local Config = {
-	Version = "1.4.0",
+	Version = "1.5.0",
 	Base = "https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Voodoo",
 	Mirror = "https://cdn.jsdelivr.net/gh/WiZClientDev/VoodoRobloxStuff@main/Voodoo",
 	Library = "/Voodoo.lua",
 	Menu = "/example.lua",
-	Required = "1.10.0",
+	Required = "1.11.0",
 	Title = "Voodoo",
 	Subtitle = "loader",
 	Accent = Color3.fromRGB(139, 92, 246),

@@ -4,7 +4,8 @@ A complete, self-contained Roblox interface library in one file. Dark glass
 styling, a roomy sidebar with icon side tabs and an accent rail, floating
 dropdowns, HSV colour picker, keybind manager, notifications, dialogs,
 configurations, a built-in settings tab, a one-call set of standard tabs and a
-bootstrap loader with its own progress card. No external UI dependency, no
+bootstrap loader with its own progress card, hardcoded inside the library so
+every script that starts Voodoo gets it first. No external UI dependency, no
 `loadstring` chain, no Drawing API — every pixel is an `Instance.new`. The whole
 window can be grabbed by any of its chrome, double-clicked to fill the screen,
 and it tilts slightly while carried. A startup splash with drifting accent
@@ -16,7 +17,7 @@ and collapse their gap when they leave, all from one motion table that you can
 slow down or switch off in a single call.
 
 ```
-Voodoo/Voodoo.lua      the library (one file; starts the loader, returns Library)
+Voodoo/Voodoo.lua      the library (one file; carries its loader, returns Library)
 Voodoo/example.lua     a demo hub that uses every element except Image
 Loader/loader.lua      progress card, retries, mirror, then the library and menu
 Loader/bootstrap.lua   the one paste that fetches and runs the loader
@@ -36,12 +37,14 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodoRob
 local Library = getgenv().Voodoo   -- the loader sets this before the menu starts
 ```
 
-The loader runs first, whatever you paste. `Voodoo/Voodoo.lua` starts it with
-`loadstring` before it builds anything: the loader shows the progress card,
-downloads the library again and starts it. That gives every way into Voodoo one
-entry point, one progress card and one set of retries. The loader marks the copy
-it downloads, so that copy builds the library instead of starting a second
-loader; a hop counter stops the two files from bouncing into each other.
+The loader runs first, whatever you paste. `Voodoo/Voodoo.lua` holds
+`Loader/loader.lua` inside it, hardcoded, and runs it before it builds
+anything: the loader shows the progress card, downloads the library again and
+starts it. No script can skip the loader, and nothing downloads the loader
+itself, so every way into Voodoo has one entry point, one progress card and one
+set of retries. The loader marks the copy it downloads, so that copy builds the
+library instead of starting a second loader; a hop counter stops the two files
+from bouncing into each other.
 
 Run the loader directly if you want, or use the one-paste bootstrap:
 
@@ -67,7 +70,9 @@ the five files into `Voodoo/` and `Loader/`, removes the files the old layout
 left in `Voodoo/`, writes the script itself to the clone's root, refuses when a
 copy does not hash-match the workspace or when the clone is not on the branch
 being published, and only then pushes. The script is tooling, not part of the
-library. It lists the commits a push will carry (a branch that does not exist
+library. `./embed-loader.sh` is tooling too: it copies `loader/loader.lua` into
+the library, and `--check` writes nothing and only reports whether the copy is
+current. It lists the commits a push will carry (a branch that does not exist
 yet is reported instead), and with `VOODOO_STRICT=1` it
 refuses when one of them does not touch `Voodoo/`, `Loader/` or `publish.sh`. It exits 0
 only when `origin/main` matches the local HEAD; a push that landed but could not
@@ -88,7 +93,7 @@ Studio) the file also builds straight away and reports the loader as skipped.
 ```lua
 local Window = Library:Window({
     Title = "VOODOO",
-    Subtitle = "v1.10.0",
+    Subtitle = "v1.11.0",
     Icon = "rbxassetid://0",          -- optional
     Theme = "Voodoo",                  -- see Library.ThemeOrder
     Accent = Color3.fromRGB(139, 92, 246),
@@ -163,11 +168,12 @@ Intro** switch and a **Replay Intro** button.
 ## Loader
 
 `Loader/loader.lua` is the bootstrap script, in its own folder. `Voodoo.lua`
-starts it over `loadstring` before the library builds, and so does
-`example.lua` when no library is loaded yet, so the loader always runs first. It
-fetches `Voodoo.lua` with a cache-busting query, retries each download with a
-second host (jsDelivr) as a mirror, checks that the answer is Lua and not an
-error page, then starts the library and a menu. While it works it shows its own card: an
+carries a copy of it between two markers and runs that copy before the library
+builds, and `example.lua` starts the loader when no library is loaded yet, so
+the loader always runs first. It fetches `Voodoo.lua` with a cache-busting
+query, retries each download with a second host (jsDelivr) as a mirror, checks
+that the answer is Lua and not an error page, then starts the library and a
+menu. While it works it shows its own card: an
 accent mark with a ring and an orbiting dot, the build you are loading, a
 percentage, a progress bar with a moving sheen, a stage caption, a live elapsed
 clock and a **Retry (R)** button when every attempt fails. The card scales with
@@ -184,16 +190,26 @@ paste never dies with a bare error:
 loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Loader/bootstrap.lua"))()
 ```
 
-The settings sit at the top of the loader:
+The library carries this file, so a script cannot start Voodoo without it. The
+copy inside `Voodoo.lua` sits between `--@@VOODOO_LOADER_BEGIN` and
+`--@@VOODOO_LOADER_END`. Edit `loader/loader.lua`, then run `./embed-loader.sh`
+to copy it in: `./embed-loader.sh --check` writes nothing and fails when the
+copy is old, and `./publish.sh` runs that check before it copies or pushes.
+
+A script that wants the library table straight back can still set
+`getgenv().VoodooSkipLoader = true`, and plain Studio with no `game:HttpGet`
+builds the library directly, because the loader cannot fetch anything there.
+
+Settings sit at the top of the loader:
 
 ```lua
 local Config = {
-    Version = "1.4.0",        -- loader build, shown on the card
+    Version = "1.5.0",        -- loader build, shown on the card
     Base = ".../Voodoo",      -- folder with Voodoo.lua and the menu
     Mirror = "...",           -- second host for the retries
     Library = "/Voodoo.lua",
     Menu = "/example.lua",    -- false loads the library only
-    Required = "1.10.0",      -- build the menu expects
+    Required = "1.11.0",      -- build the menu expects
     Card = true,              -- false skips the card entirely
     Scale = true,             -- fit the card to the viewport
     Retries = 3,
@@ -364,6 +380,56 @@ Flags are generated from the title when you do not pass one (`"Walk Speed"` →
 (reusing an explicit flag overwrites the previous owner), or
 `Flag = false` to opt out.
 
+### Factories by name
+
+Every element is also a factory on the library table, so a script can build one
+from a name it holds in a variable, or list what this build has before it tries:
+
+```lua
+Library:ListElements()      -- "Button, ColorPicker, Divider, Dropdown, ..."
+print(#Library.ElementNames)          -- how many factories
+local factory = Library:Element("Slider")   -- the function itself
+Library:CreateElement(Combat, "Slider", { Title = "FOV", Min = 10, Max = 400 })
+```
+
+`Library:CreateElement(container, name, options)` takes the same container as
+`Container:Slider(...)`: a tab, a section or a tabbox page. An unknown name
+warns and returns nil instead of stopping the script.
+
+| Factory | Makes |
+| --- | --- |
+| `Section` | a titled card; every later element on the tab lands in it |
+| `Tabbox` | a row of pages inside one card |
+| `Label` | one small muted line |
+| `Paragraph` | a title with a wrapped body under it |
+| `Button` | a clickable row, with `Style` = Default / Accent / Danger / Ghost |
+| `Toggle` | a switch with an optional docked keybind |
+| `Slider` | a drag track with a typeable value box |
+| `Dropdown` | one value from a list, in a floating popup |
+| `MultiDropdown` | many values from a list |
+| `Input` | a typing field (`Numeric`, `Live`, `MaxLength`) |
+| `Keybind` | one key or mouse button, in Toggle / Hold / Always |
+| `ColorPicker` | colour and alpha, HSV square, hex box, presets |
+| `PlayerList` | every player, with avatar and health |
+| `Progress` | a labelled bar you drive with `:Set` |
+| `Image` | a picture from an asset id |
+| `Divider` | a labelled rule between rows |
+| `Space` | a gap |
+
+Every factory also answers to an alias, and every alias to `Add…` and `Create…`:
+
+| Alias | Factory |
+| --- | --- |
+| `Groupbox`, `Group` | `Section` |
+| `TextBox`, `Textbox`, `Text`, `TextInput`, `InputBox` | `Input` |
+| `Number`, `NumberInput` | `Input` (pass `Numeric = true` for digits only) |
+| `KeyPicker` | `Keybind` |
+| `Colorpicker` | `ColorPicker` |
+| `MultiSelect` | `MultiDropdown` |
+
+`Library.ElementAliases` holds that table, so a script can check a name before
+it uses it.
+
 ### Toggle
 
 ```lua
@@ -522,6 +588,10 @@ Library:Loading({ Title = "Work" })  -- blocking card; see Loading card
 Library:Get("walk_speed")           Library:Set("walk_speed", 32)
 Library:GetElement("walk_speed")    Library:GetElements()
 Library:FindElements("aim")         Library:GetFlags()
+
+Library.Elements                    Library.ElementNames
+Library.ElementAliases              Library:ListElements()
+Library:Element("Slider")           Library:CreateElement(section, "Toggle", opts)
 
 Library:SaveConfig("pvp")           Library:LoadConfig("pvp")
 Library:ListConfigs()               Library:DeleteConfig("pvp")

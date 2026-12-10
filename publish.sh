@@ -70,6 +70,11 @@ for source in "${SOURCES[@]}"; do
 	[ -f "$HERE/$source" ] || fail "missing workspace file: $HERE/$source"
 done
 
+# scripts/Voodoo.lua carries loader/loader.lua between two markers. A stale copy
+# would start an old loader, so check it before anything is copied. --check
+# writes no file.
+bash "$HERE/embed-loader.sh" --check || fail "scripts/Voodoo.lua does not hold the current loader; run ./embed-loader.sh"
+
 [ -d "$REPO" ] || fail "no such clone: $REPO"
 # --show-prefix is empty only at the clone root, and avoids Windows path-casing
 # mismatches between git's "C:/..." and the shell's "/c/...".
