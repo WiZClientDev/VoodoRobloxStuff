@@ -3,8 +3,8 @@
 A complete, self-contained Roblox interface library in one file. Dark glass
 styling, a roomy sidebar with icon side tabs and an accent rail, floating
 dropdowns, HSV colour picker, keybind manager, notifications, dialogs,
-configurations, a built-in settings tab and a bootstrap loader with its own
-progress card. No external UI dependency, no
+configurations, a built-in settings tab, a one-call set of standard tabs and a
+bootstrap loader with its own progress card. No external UI dependency, no
 `loadstring` chain, no Drawing API — every pixel is an `Instance.new`. The whole
 window can be grabbed by any of its chrome, double-clicked to fill the screen,
 and it tilts slightly while carried. A startup splash with drifting accent
@@ -88,13 +88,14 @@ Studio) the file also builds straight away and reports the loader as skipped.
 ```lua
 local Window = Library:Window({
     Title = "VOODOO",
-    Subtitle = "v1.9.0",
+    Subtitle = "v1.10.0",
     Icon = "rbxassetid://0",          -- optional
     Theme = "Voodoo",                  -- see Library.ThemeOrder
     Accent = Color3.fromRGB(139, 92, 246),
     Size = UDim2.fromOffset(800, 540),  -- also the default
     ToggleKey = Enum.KeyCode.RightShift,
     SettingsTab = true,                -- build the ready-made settings tab
+    Tabs = true,                       -- build Main, Combat, Visuals, Movement, Misc
     Splash = true,                     -- startup intro (default: on)
     MinSize = Vector2.new(600, 420),
     MaxSize = Vector2.new(1620, 1120),
@@ -108,7 +109,8 @@ small viewports; an inverted pair is put back in order rather than rejected.
 
 | Method | Description |
 | --- | --- |
-| `Window:Tab(options)` / `:CreateTab` / `:AddTab` | add a tab |
+| `Window:Tab(options)` / `:CreateTab` / `:AddTab` | add one tab |
+| `Window:DefaultTabs(names)` / `:AddDefaultTabs` | build the standard tabs, return them by name |
 | `Window:SelectTab(tab)` | switch tabs by object, index or title |
 | `Window:SetVisible(bool)` / `:Toggle()` | show or hide |
 | `Window:Minimize(bool)` | collapse to the title bar |
@@ -186,12 +188,12 @@ The settings sit at the top of the loader:
 
 ```lua
 local Config = {
-    Version = "1.3.0",        -- loader build, shown on the card
+    Version = "1.4.0",        -- loader build, shown on the card
     Base = ".../Voodoo",      -- folder with Voodoo.lua and the menu
     Mirror = "...",           -- second host for the retries
     Library = "/Voodoo.lua",
     Menu = "/example.lua",    -- false loads the library only
-    Required = "1.9.0",       -- build the menu expects
+    Required = "1.10.0",      -- build the menu expects
     Card = true,              -- false skips the card entirely
     Scale = true,             -- fit the card to the viewport
     Retries = 3,
@@ -239,24 +241,110 @@ card has been open. Only one card is live at a time: a
 second `Library:Loading` replaces the first. `Library:Unload()` removes the card
 too.
 
-## Tabs and containers
+## Adding tabs
+
+A tab is one page in the sidebar. Make the tabs first, then add sections and
+elements to them. These lines give a menu that already looks like a normal hub:
 
 ```lua
-local Main = Window:Tab({ Title = "Main", Icon = "star" })
-local Combat = Main:Section({ Title = "Combat" })
-Combat:Toggle({ Title = "Aimbot", Default = false, Callback = print })
+local Window = Library:Window({ Title = "MY HUB", Tabs = true })
+local Tabs = Window:DefaultTabs()      -- Main, Combat, Visuals, Movement, Misc
+local Combat = Tabs.Combat             -- every tab is readable by its name
+
+local Aim = Combat:Section({ Title = "Aim" })
+Aim:Toggle({ Title = "Aimbot", Default = false, Callback = print })
 ```
 
-* `Tab:Section({ Title = "..." })` creates a card. Every element created on the
-  tab afterwards lands in that card; `Tab:Toggle(...)` before any section creates
-  an unnamed card automatically.
+### Standard tabs
+
+`Tabs = true` on the window builds the tabs listed in `Library.DefaultTabs`.
+`Window:DefaultTabs(names)` does the same after the window exists, and it
+returns them: an array in sidebar order plus one key per title (`Tabs.Combat`,
+`Tabs.Movement`, and the lower-case `Tabs.combat`). It is safe to call it twice:
+a title that the window already has is returned, not added again. The settings
+tab is always the last row, whichever of the two is made first.
+
+| Tab | Icon | What it is for |
+| --- | --- | --- |
+| Main | `star` | welcome text, buttons, first page |
+| Combat | `combat` | aim, trigger |
+| Visuals | `eye` | ESP, colours, world |
+| Movement | `run` | speed, jump, teleport |
+| Misc | `misc` | configs, overlays, about |
+
+Change the set before you make a window:
+
+```lua
+Library.DefaultTabs = { "Main", "Combat", "Visuals", "Movement", "Misc", "Player" }
+Library.DefaultTabIcons.Player = "players"   -- icon for a title of your own
+```
+
+`Tabs = { "Combat", "Player" }` in the window options builds only those two, in
+that order. The settings tab is separate: it comes from `SettingsTab = true`.
+
+### Tabs of your own
+
+```lua
+local Rank = Window:Tab({
+    Title = "Rank",
+    Desc = "Shown under the header while this tab is open",
+    Icon = "star",              -- a name from Library.Icons, or "rbxassetid://0"
+    Height = 44,                -- optional row height
+    Locked = false,             -- true: the row cannot be clicked
+    Visible = true,             -- false: built, but not in the sidebar
+    Selected = false,           -- true: open this tab now
+})
+```
+
+`Window:Tab("Main")` and `Window:Tab("Main", "star")` are the positional forms;
+`:CreateTab` and `:AddTab` are aliases. A new tab shows the “Nothing here yet”
+card with a hint, and that card goes away as soon as the tab holds one element.
+
+### Filling a tab
+
+* `Tab:Section({ Title = "..." })` makes a card. Every element made on the tab
+  after it lands in that card; `Tab:Toggle(...)` before any section makes an
+  unnamed card automatically.
 * `Tab:Tabbox({ Title = "..." })` returns a tabbox; `Tabbox:Tab("Name")` returns
-  a page that accepts every element method.
-* `Section` and tabbox pages expose the same element methods as a tab.
+  a page that takes every element method.
+* `Section` and tabbox pages take the same element methods as a tab.
 * Every alias exists: `:AddToggle`, `:CreateToggle`, `:Groupbox`, `:TextBox`, ...
 * Tabs are side tabs: an icon tile, a label that slides on hover, a pressed-in
   squish and one accent rail that glides between rows. `Height` on a tab is
   honoured and the rail follows it.
+
+| Call | Meaning |
+| --- | --- |
+| `Window:Tab(options)` / `:CreateTab` / `:AddTab` | add one tab |
+| `Window:DefaultTabs(names)` / `:AddDefaultTabs` | build the standard tabs, return them by name |
+| `Window:SelectTab(tab, index or title)` | open a tab |
+| `Window:NextTab(direction)` / `:PreviousTab()` | step through the visible tabs |
+| `Library.DefaultTabs` | the list of standard tab titles |
+| `Library.DefaultTabIcons` | title to icon name |
+| `Library.Icons` | every glyph name an icon can use |
+
+The first tab a script makes takes the opening selection from the settings tab,
+so the menu opens on your page, not on Settings.
+
+### Copy this
+
+A full script to start from, for a person or an AI. It makes the usual tabs,
+fills one, and adds one tab of its own:
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodooRobloxStuff/main/Voodoo/Voodoo.lua"))()
+local Library = getgenv().Voodoo
+
+local Window = Library:Window({ Title = "MY HUB", Subtitle = "1.0", Tabs = true })
+local Tabs = Window:DefaultTabs()
+
+local Aim = Tabs.Combat:Section({ Title = "Aim" })
+Aim:Toggle({ Title = "Aimbot", Default = false, Callback = function(on) print(on) end })
+Aim:Slider({ Title = "FOV", Min = 10, Max = 400, Default = 120, Step = 1 })
+
+local Rank = Window:Tab({ Title = "Rank", Icon = "star" })
+Rank:Label("Add your own content here.")
+```
 
 ## Elements
 

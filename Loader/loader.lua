@@ -34,12 +34,12 @@
 ]]
 
 local Config = {
-	Version = "1.3.0",
+	Version = "1.4.0",
 	Base = "https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Voodoo",
 	Mirror = "https://cdn.jsdelivr.net/gh/WiZClientDev/VoodoRobloxStuff@main/Voodoo",
 	Library = "/Voodoo.lua",
 	Menu = "/example.lua",
-	Required = "1.9.0",
+	Required = "1.10.0",
 	Title = "Voodoo",
 	Subtitle = "loader",
 	Accent = Color3.fromRGB(139, 92, 246),

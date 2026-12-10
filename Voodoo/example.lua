@@ -36,7 +36,7 @@ local env = (getgenv and getgenv()) or _G
 -- The library build this menu is written against. A cached copy only counts if
 -- it is exactly this version: an older one lacks the current API and would fail
 -- halfway through the build, so it is replaced by the download instead.
-local REQUIRED = "1.9.0"
+local REQUIRED = "1.10.0"
 
 local Library = env.Voodoo
 if Library and Library.Version ~= REQUIRED then
@@ -114,6 +114,14 @@ local Window = Library:Window({
 	},
 })
 
+-- ── tabs ───────────────────────────────────────────────────────────────────
+-- One call builds the usual hub tabs, in the usual order: Main, Combat,
+-- Visuals, Movement and Misc (Settings comes from the library, see
+-- SettingsTab = true above). The library owns the list (Library.DefaultTabs)
+-- and the icons (Library.DefaultTabIcons), and returns every tab under its own
+-- name, so the sections below never repeat a title or an icon.
+local Tabs = Window:DefaultTabs()
+
 -- ── helpers ────────────────────────────────────────────────────────────────
 local function getHumanoid()
 	local character = LocalPlayer and LocalPlayer.Character
@@ -146,7 +154,7 @@ game:GetService("UserInputService").JumpRequest:Connect(function()
 end)
 
 -- ── main tab ───────────────────────────────────────────────────────────────
-local Main = Window:Tab({ Title = "Main", Icon = "star" })
+local Main = Tabs.Main
 
 local Welcome = Main:Section({ Title = "Welcome" })
 Welcome:Paragraph({
@@ -235,7 +243,7 @@ tabboxTwo:Slider({ Title = "Example slider", Min = 0, Max = 10, Default = 4, Ste
 Welcome:Progress({ Title = "Example progress", Value = 0.35, Text = "35%" })
 
 -- ── combat tab ─────────────────────────────────────────────────────────────
-local Combat = Window:Tab({ Title = "Combat", Icon = "combat" })
+local Combat = Tabs.Combat
 
 local Aim = Combat:Section({ Title = "Aim" })
 Aim:Toggle({
@@ -322,7 +330,7 @@ Trigger:Input({
 })
 
 -- ── visuals tab ────────────────────────────────────────────────────────────
-local Visuals = Window:Tab({ Title = "Visuals", Icon = "eye" })
+local Visuals = Tabs.Visuals
 
 local Esp = Visuals:Section({ Title = "ESP" })
 local espMaster = Esp:Toggle({ Title = "Enabled", Default = false })
@@ -387,7 +395,7 @@ PlayersSection:Dropdown({
 })
 
 -- ── movement tab ───────────────────────────────────────────────────────────
-local Movement = Window:Tab({ Title = "Movement", Icon = "run" })
+local Movement = Tabs.Movement
 
 local Speed = Movement:Section({ Title = "Speed" })
 Speed:Slider({
@@ -472,7 +480,7 @@ Teleport:Button({
 })
 
 -- ── misc tab ───────────────────────────────────────────────────────────────
-local Misc = Window:Tab({ Title = "Misc", Icon = "misc" })
+local Misc = Tabs.Misc
 
 -- Theme, accent, scale, animations, blur and watermark are built once by the
 -- library's own Settings tab (SettingsTab = true above). The demo deliberately

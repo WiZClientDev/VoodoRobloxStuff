@@ -3,7 +3,7 @@
 		V O O D O O   —   a complete, self-contained Roblox UI library
 	═══════════════════════════════════════════════════════════════════════════
 
-	Version : 1.9.0
+	Version : 1.10.0
 	Style   : Voodoo — dark glass, sliding tab indicator, dense rows, accent
 	          button styles, floating dropdowns, HSV colour picker, configs,
 	          keybind manager.
@@ -39,16 +39,17 @@
 
 		local Window = Library:Window({
 			Title = "VOODOO",
-			Subtitle = "v1.9.0 — made by you",
+			Subtitle = "v1.10.0 — made by you",
 			Icon = "rbxassetid://0",
 			ToggleKey = Enum.KeyCode.RightShift,
 			Theme = "Voodoo",                 -- see Library.Themes
 			Accent = Color3.fromRGB(139, 92, 246),
 			Size = UDim2.fromOffset(800, 540),
+			Tabs = true,                      -- Main, Combat, Visuals, Movement, Misc
 		})
 
-		local Main = Window:Tab({ Title = "Main", Icon = "star" })
-		local Section = Main:Section({ Title = "Combat" })
+		local Tabs = Window:DefaultTabs()     -- the same tabs, read by name
+		local Section = Tabs.Combat:Section({ Title = "Aim" })
 
 		Section:Toggle({ Title = "Aimbot", Desc = "Locks on the closest enemy",
 			Default = false, Flag = "aimbot", Callback = function(state) end })
@@ -196,7 +197,7 @@ end
 local V = {}
 
 V.Name = "Voodoo"
-V.Version = "1.9.0"
+	V.Version = "1.10.0"
 V.Build = "2026.12.09"
 V.Debug = false
 
@@ -1434,6 +1435,26 @@ function V.Glyph(name, fallback)
 	end
 	return V.Icons[name:lower()] or fallback or name
 end
+
+-- ── the standard tabs ──────────────────────────────────────────────────────
+-- The rows a normal hub opens with, in this order. `Window({ Tabs = true })`
+-- builds them with the window, and `Window:DefaultTabs()` builds them (or
+-- returns the ones already there) later. Each entry is a title, or
+-- `{ Title = "...", Icon = "..." }` to give one tab its own icon. The icon is
+-- looked up in V.DefaultTabIcons, so editing that table changes the glyph
+-- without touching the list. Edit either table before you make a window.
+V.DefaultTabs = { "Main", "Combat", "Visuals", "Movement", "Misc" }
+V.DefaultTabIcons = {
+	Main = "star",
+	Combat = "combat",
+	Visuals = "eye",
+	Movement = "run",
+	Player = "players",
+	Players = "players",
+	Misc = "misc",
+	Extras = "plus",
+	Settings = "settings",
+}
 
 -- ── theme presets ──────────────────────────────────────────────────────────
 
@@ -5245,6 +5266,79 @@ function V.CreateWindow(first, second)
 	window.CreateTab = window.Tab
 	window.AddTab = window.Tab
 
+	-- The usual hub tabs, in one call. A title that a tab on this window already
+	-- uses is not added a second time: that tab is returned instead, so calling
+	-- this next to a hand-made tab never doubles a row. The result is an array
+	-- in sidebar order plus one key per title, so both loops and `tabs.Combat`
+	-- work. `names` replaces the list for this call only.
+	function window:DefaultTabs(names)
+		if type(names) ~= "table" then
+			names = V.DefaultTabs
+		end
+		local tabs = {}
+		for index, entry in ipairs(names) do
+			local title, icon
+			if type(entry) == "table" then
+				title = entry.Title or entry.Name
+				icon = entry.Icon
+			else
+				title = entry
+			end
+			title = tostring(title or "Tab")
+			local key = title:lower()
+			if not icon then
+				icon = V.DefaultTabIcons[title] or (V.Icons[key] and key) or nil
+			end
+			local tab
+			for _, existing in ipairs(self.Tabs) do
+				if not existing.IsSettingsTab and existing.Title == title then
+					tab = existing
+					break
+				end
+			end
+			if not tab then
+				tab = createTab(self, { Title = title, Icon = icon })
+				tab.IsDefault = true
+			end
+			tabs[index] = tab
+			tabs[title] = tab
+			tabs[key] = tab
+		end
+		-- Settings is the last row. The standard tabs belong above it whether they
+		-- were built with the window (Tabs = true) or after the settings tab, so
+		-- the order is fixed here and only here.
+		local ordered = {}
+		for _, tab in ipairs(self.Tabs) do
+			if not tab.IsSettingsTab then
+				table.insert(ordered, tab)
+			end
+		end
+		for _, tab in ipairs(self.Tabs) do
+			if tab.IsSettingsTab then
+				table.insert(ordered, tab)
+			end
+		end
+		if #ordered == #self.Tabs then
+			local moved = false
+			for index, tab in ipairs(ordered) do
+				if self.Tabs[index] ~= tab then
+					moved = true
+				end
+				self.Tabs[index] = tab
+				tab.Index = index
+				if tab.TabButton and tab.TabButton.LayoutOrder ~= index then
+					tab.TabButton.LayoutOrder = index
+				end
+			end
+			if moved and self.SelectedTab and self.UpdateTabPip then
+				self.UpdateTabPip(self.SelectedTab, true)
+			end
+		end
+		return tabs
+	end
+	window.AddDefaultTabs = window.DefaultTabs
+	window.CreateDefaultTabs = window.DefaultTabs
+
 	function window:SetVisible(visible)
 		applyVisible(visible and true or false)
 		return self
@@ -5776,6 +5870,14 @@ function V.CreateWindow(first, second)
 	local openScale = V.Util.New("UIScale", { Name = "VoodooOpenScale", Scale = 0.94 })
 	openScale.Parent = container
 	window.OpenScale = openScale
+
+	-- A window can open with the usual hub tabs in place: `Tabs = true` builds
+	-- Library.DefaultTabs, and a table builds those titles instead. They are
+	-- built before the settings tab, so the sidebar reads Main, Combat, ... and
+	-- Settings last, and the menu opens on the first standard tab.
+	if options.Tabs then
+		window:DefaultTabs(type(options.Tabs) == "table" and options.Tabs or nil)
+	end
 
 	if options.SettingsTab then
 		window:SettingsTab(options.SettingsTabOptions)
@@ -12651,6 +12753,8 @@ Library.Registry = V.Registry
 Library.Keybinds = V.Keybinds
 Library.Windows = V.Windows
 Library.Icons = V.Icons
+Library.DefaultTabs = V.DefaultTabs
+Library.DefaultTabIcons = V.DefaultTabIcons
 Library.Motion = V.Motion
 Library.Splash = V.Splash
 Library.State = V.State
