@@ -140,18 +140,23 @@ local VOODOO_LOADER_SOURCE = [====[
 		MinimumShow  hold a fast load on screen this long
 		OnReady      optional function(Library) run before the menu starts
 
+	The card is a small pill in the bottom centre with no screen dimmer, so the
+	game stays visible while the library loads. It fades away only after the
+	library has drawn its own window: the card fades into the open menu instead
+	of leaving a black screen behind.
+
 	Every download uses a cache-busting query, so a fresh push is not served
 	from a stale CDN copy.
 	═══════════════════════════════════════════════════════════════════════════
 ]]
 
 local Config = {
-	Version = "1.5.0",
+	Version = "1.6.0",
 	Base = "https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Voodoo",
 	Mirror = "https://cdn.jsdelivr.net/gh/WiZClientDev/VoodoRobloxStuff@main/Voodoo",
 	Library = "/Voodoo.lua",
 	Menu = "/example.lua",
-	Required = "1.11.0",
+	Required = "1.12.0",
 	Title = "Voodoo",
 	Subtitle = "loader",
 	Accent = Color3.fromRGB(139, 92, 246),
@@ -165,7 +170,9 @@ local Config = {
 	Scale = true,
 	Retries = 3,
 	RetryDelay = 0.7,
-	MinimumShow = 1.1,
+	MinimumShow = 0.9,
+	-- Seconds to wait for the library's window before the card fades anyway.
+	GuiWait = 5,
 	OnReady = nil,
 }
 
@@ -355,9 +362,16 @@ local function setRecord(fields)
 end
 
 -- ── progress card ──────────────────────────────────────────────────────────
+-- A small pill: ring, name, percentage, one caption and a bar. It sits in the
+-- bottom centre with no backdrop, so the game is never covered in black and the
+-- card can fade into the menu window that opens under it.
 
 local Card = {}
 Card.__index = Card
+
+local CARD_WIDTH = 214
+local CARD_HEIGHT = 52
+local CARD_HEIGHT_FAIL = 84
 
 function Card.new()
 	local gui = make("ScreenGui", {
@@ -379,32 +393,45 @@ function Card.new()
 		Opened = os.clock(),
 	}, Card)
 
-	self.Overlay = make("TextButton", {
-		Name = "Overlay",
-		BackgroundColor3 = Color3.fromRGB(0, 0, 0),
-		BackgroundTransparency = 0.45,
+	-- A transparent holder keeps the layout full screen while the card itself
+	-- stays small. Nothing here takes clicks, so the game is never blocked.
+	self.Overlay = make("Frame", {
+		Name = "Holder",
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		Size = UDim2.fromScale(1, 1),
-		Text = "",
-		AutoButtonColor = false,
-		Modal = true,
 	}, gui)
 
-	local card = make("Frame", {
+	local card = make("CanvasGroup", {
 		Name = "Card",
 		BackgroundColor3 = Config.Surface,
+		BackgroundTransparency = 0.04,
+		GroupTransparency = 1,
 		BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(360, 152),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -18),
+		Size = UDim2.fromOffset(CARD_WIDTH, CARD_HEIGHT),
 	}, self.Overlay)
+	self.Grouped = card ~= nil
+	if not card then
+		-- No CanvasGroup in this client: the card fades as a plain frame.
+		card = make("Frame", {
+			Name = "Card",
+			BackgroundColor3 = Config.Surface,
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 0, 1, -18),
+			Size = UDim2.fromOffset(CARD_WIDTH, CARD_HEIGHT),
+		}, self.Overlay)
+	end
 	self.Card = card
 	if card then
-		make("UICorner", { CornerRadius = UDim.new(0, 12) }, card)
+		make("UICorner", { CornerRadius = UDim.new(0, 10) }, card)
 		self.Stroke = make("UIStroke", {
 			Color = Config.Outline,
 			Thickness = 1,
-			Transparency = 0.25,
+			Transparency = 0.2,
 		}, card)
 		local lift = make("Frame", {
 			Name = "TopLine",
@@ -413,10 +440,10 @@ function Card.new()
 			Size = UDim2.new(1, 0, 0, 2),
 		}, card)
 		if lift then
-			make("UICorner", { CornerRadius = UDim.new(0, 2) }, lift)
+			make("UICorner", { CornerRadius = UDim.new(0, 1) }, lift)
 		end
 
-		-- A small viewport scale keeps the card readable on a phone screen and
+		-- A small viewport scale keeps the pill readable on a phone screen and
 		-- stops it from looking lost on a large monitor.
 		if Config.Scale then
 			local viewport = nil
@@ -426,56 +453,41 @@ function Card.new()
 			end)
 			local target = 1
 			if viewport and viewport.Y and viewport.Y > 0 then
-				target = clamp(viewport.Y / 900, 0.85, 1.2)
+				target = clamp(viewport.Y / 900, 0.85, 1.15)
 			end
-			self.Scale = make("UIScale", { Scale = target }, card)
-			if self.Scale then
-				self.Scale.Scale = target * 0.94
-			end
+			self.Scale = make("UIScale", { Scale = target * 0.9 }, card)
 		end
 	end
 
-	-- Ring: a rounded frame with an accent stroke and one dot on its top edge.
-	-- The dot rides the ring when the frame rotates. It sits around the mark.
-	local mark = make("Frame", {
-		Name = "Mark",
-		BackgroundColor3 = Config.Accent,
-		BackgroundTransparency = 0.78,
+	-- Ring: a rounded frame with an accent stroke, the letter inside, and one
+	-- dot on its top edge. The dot rides the ring when the frame rotates.
+	local ring = make("Frame", {
+		Name = "Ring",
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(20, 18),
+		Position = UDim2.fromOffset(10, 10),
 		Size = UDim2.fromOffset(32, 32),
 	}, card)
-	if mark then
-		make("UICorner", { CornerRadius = UDim.new(0, 10) }, mark)
+	self.Ring = ring
+	if ring then
+		make("UICorner", { CornerRadius = UDim.new(1, 0) }, ring)
+		make("UIStroke", { Color = Config.Accent, Thickness = 1, Transparency = 0.55 }, ring)
 		make("TextLabel", {
 			Name = "Glyph",
 			BackgroundTransparency = 1,
 			Size = UDim2.fromScale(1, 1),
 			Font = Enum.Font.GothamBold,
-			TextSize = 16,
+			TextSize = 13,
 			TextColor3 = Config.Accent,
 			Text = "V",
-		}, mark)
-	end
-
-	local ring = make("Frame", {
-		Name = "Ring",
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(16, 14),
-		Size = UDim2.fromOffset(40, 40),
-	}, card)
-	self.Ring = ring
-	if ring then
-		make("UICorner", { CornerRadius = UDim.new(1, 0) }, ring)
-		make("UIStroke", { Color = Config.Accent, Thickness = 1, Transparency = 0.6 }, ring)
+		}, ring)
 		local dot = make("Frame", {
 			Name = "Dot",
 			BackgroundColor3 = Config.Accent,
 			BorderSizePixel = 0,
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.new(0.5, 0, 0, 0),
-			Size = UDim2.fromOffset(6, 6),
+			Size = UDim2.fromOffset(5, 5),
 		}, ring)
 		self.Dot = dot
 		if dot then
@@ -486,10 +498,10 @@ function Card.new()
 	self.Title = make("TextLabel", {
 		Name = "Title",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(66, 17),
-		Size = UDim2.new(1, -150, 0, 18),
+		Position = UDim2.fromOffset(50, 8),
+		Size = UDim2.new(1, -98, 0, 14),
 		Font = Enum.Font.GothamBold,
-		TextSize = 14,
+		TextSize = 12,
 		TextColor3 = Config.Text,
 		Text = Config.Title,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -499,10 +511,10 @@ function Card.new()
 		Name = "Percent",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -20, 0, 18),
-		Size = UDim2.fromOffset(56, 16),
+		Position = UDim2.new(1, -12, 0, 8),
+		Size = UDim2.fromOffset(46, 14),
 		Font = Enum.Font.Code,
-		TextSize = 11,
+		TextSize = 10,
 		TextColor3 = Config.Accent,
 		Text = "0%",
 		TextXAlignment = Enum.TextXAlignment.Right,
@@ -511,15 +523,15 @@ function Card.new()
 	self.Status = make("TextLabel", {
 		Name = "Status",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(66, 37),
-		Size = UDim2.new(1, -150, 0, 30),
+		Position = UDim2.fromOffset(50, 23),
+		Size = UDim2.new(1, -62, 0, 13),
 		Font = Enum.Font.Gotham,
-		TextSize = 11,
+		TextSize = 10,
 		TextColor3 = Config.Muted,
 		Text = "Starting",
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top,
-		TextWrapped = true,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, card)
 
 	self.Track = make("Frame", {
@@ -527,8 +539,8 @@ function Card.new()
 		BackgroundColor3 = Config.Outline,
 		BackgroundTransparency = 0.35,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(20, 76),
-		Size = UDim2.new(1, -40, 0, 4),
+		Position = UDim2.fromOffset(10, 44),
+		Size = UDim2.new(1, -20, 0, 3),
 	}, card)
 	if self.Track then
 		make("UICorner", { CornerRadius = UDim.new(0, 2) }, self.Track)
@@ -551,45 +563,20 @@ function Card.new()
 			BorderSizePixel = 0,
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.new(-0.4, 0, 0.5, 0),
-			Size = UDim2.new(0, 26, 1, 8),
+			Size = UDim2.new(0, 18, 1, 7),
 			Rotation = 20,
 		}, self.Fill)
 	end
-
-	self.Hint = make("TextLabel", {
-		Name = "Hint",
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(20, 86),
-		Size = UDim2.new(1, -150, 0, 12),
-		Font = Enum.Font.Gotham,
-		TextSize = 10,
-		TextColor3 = Config.Dim,
-		Text = Config.Subtitle .. " v" .. Config.Version,
-		TextXAlignment = Enum.TextXAlignment.Left,
-	}, card)
-
-	self.Clock = make("TextLabel", {
-		Name = "Clock",
-		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -20, 0, 86),
-		Size = UDim2.fromOffset(90, 12),
-		Font = Enum.Font.Code,
-		TextSize = 10,
-		TextColor3 = Config.Dim,
-		Text = "0.0s",
-		TextXAlignment = Enum.TextXAlignment.Right,
-	}, card)
 
 	self.Retry = make("TextButton", {
 		Name = "Retry",
 		BackgroundColor3 = Config.Accent,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -20, 0, 108),
-		Size = UDim2.fromOffset(84, 24),
+		Position = UDim2.new(1, -12, 0, 56),
+		Size = UDim2.fromOffset(62, 18),
 		Font = Enum.Font.GothamMedium,
-		TextSize = 11,
+		TextSize = 10,
 		TextColor3 = Color3.fromRGB(255, 255, 255),
 		Text = "Retry (R)",
 		AutoButtonColor = false,
@@ -604,12 +591,17 @@ function Card.new()
 		end)
 	end
 
-	if self.Overlay then
-		self.Overlay.BackgroundTransparency = 1
-		tween(self.Overlay, { BackgroundTransparency = 0.45 }, 0.2)
+	-- Entrance: the pill fades up while it grows the last few percent. No
+	-- dimmer means the first frame is already the game, not a black screen.
+	if card then
+		if self.Grouped then
+			tween(card, { GroupTransparency = 0 }, 0.22)
+		else
+			tween(card, { BackgroundTransparency = 0.04 }, 0.22)
+		end
 	end
 	if self.Scale then
-		tween(self.Scale, { Scale = clamp(self.Scale.Scale / 0.94, 0.85, 1.2) }, 0.3, Enum.EasingStyle.Back)
+		tween(self.Scale, { Scale = clamp(self.Scale.Scale / 0.9, 0.85, 1.15) }, 0.28, Enum.EasingStyle.Back)
 	end
 
 	self:Spin()
@@ -637,15 +629,13 @@ function Card:Spin()
 				self.Sheen.Position = UDim2.new(-0.4 + ((wave * 0.55) % 1) * 1.8, 0, 0.5, 0)
 			end
 		end
-		if self.Clock then
-			self.Clock.Text = string.format("%.1fs", os.clock() - self.Opened)
-		end
 	end)
 end
 
 function Card:SetStatus(text, progress)
 	if self.Status then
-		self.Status.Text = tostring(text or "")
+		-- One line on the pill; the console keeps the full text.
+		self.Status.Text = shortened(text, 44)
 		-- A caption that fades in reads as a new step, not as a flicker.
 		self.Status.TextTransparency = 0.4
 		tween(self.Status, { TextTransparency = 0 }, 0.2)
@@ -657,8 +647,8 @@ function Card:SetStatus(text, progress)
 end
 
 function Card:SetHint(text)
-	if self.Hint then
-		self.Hint.Text = tostring(text or "")
+	if self.Status then
+		self.Status.Text = shortened(text, 44)
 	end
 	return self
 end
@@ -681,14 +671,19 @@ function Card:Fail(reason)
 		self.Stroke.Color = Config.Danger
 		self.Stroke.Transparency = 0.1
 	end
-	if self.Hint then
-		self.Hint.Text = "Check your connection, then try again"
-		self.Hint.TextColor3 = Config.Danger
+	if self.Card then
+		tween(self.Card, { Size = UDim2.fromOffset(CARD_WIDTH, CARD_HEIGHT_FAIL) }, 0.2)
+	end
+	if self.Track then
+		self.Track.Visible = false
 	end
 	if self.Status then
-		self.Status.Text = shortened(reason or "Unknown error", 150)
+		self.Status.Text = shortened(reason or "Unknown error", 120)
 		self.Status.TextColor3 = Config.Danger
 		self.Status.TextTransparency = 0
+		self.Status.TextWrapped = true
+		self.Status.TextTruncate = Enum.TextTruncate.None
+		self.Status.Size = UDim2.new(1, -62, 0, 28)
 	end
 	if self.Retry then
 		self.Retry.Visible = true
@@ -708,14 +703,19 @@ function Card:Reset()
 	self.Opened = os.clock()
 	if self.Stroke then
 		self.Stroke.Color = Config.Outline
-		self.Stroke.Transparency = 0.25
+		self.Stroke.Transparency = 0.2
+	end
+	if self.Card then
+		self.Card.Size = UDim2.fromOffset(CARD_WIDTH, CARD_HEIGHT)
+	end
+	if self.Track then
+		self.Track.Visible = true
 	end
 	if self.Status then
 		self.Status.TextColor3 = Config.Muted
-	end
-	if self.Hint then
-		self.Hint.TextColor3 = Config.Dim
-		self.Hint.Text = Config.Subtitle .. " v" .. Config.Version
+		self.Status.TextWrapped = false
+		self.Status.TextTruncate = Enum.TextTruncate.AtEnd
+		self.Status.Size = UDim2.new(1, -62, 0, 13)
 	end
 	if self.Retry then
 		self.Retry.Visible = false
@@ -727,6 +727,8 @@ function Card:Reset()
 	return self
 end
 
+-- Fade the pill away. The caller uses this only after the library's window is
+-- on screen, so the card dissolves into the open menu.
 function Card:Close(callback)
 	if self.Closed then
 		if callback then
@@ -742,6 +744,7 @@ function Card:Close(callback)
 		self.Connection = nil
 	end
 	local gui = self.Gui
+	local card = self.Card
 	local function dispose()
 		if gui then
 			pcall(function()
@@ -756,18 +759,20 @@ function Card:Close(callback)
 	if held < Config.MinimumShow then
 		sleep(Config.MinimumShow - held)
 	end
-	if not self.Overlay then
+	if not card then
 		dispose()
 		return
 	end
-	tween(self.Overlay, { BackgroundTransparency = 1 }, 0.2)
-	if self.Card then
-		tween(self.Card, { BackgroundTransparency = 1 }, 0.2)
+	if self.Grouped then
+		tween(card, { GroupTransparency = 1 }, 0.3)
+	else
+		tween(card, { BackgroundTransparency = 1 }, 0.3)
 	end
 	if self.Scale then
-		tween(self.Scale, { Scale = self.Scale.Scale * 0.96 }, 0.2)
+		tween(self.Scale, { Scale = clamp(self.Scale.Scale * 0.92, 0.5, 1.15) }, 0.3)
 	end
-	sleep(0.22)
+	tween(card, { Position = UDim2.new(0.5, 0, 1, -10) }, 0.3)
+	sleep(0.32)
 	dispose()
 end
 
@@ -797,6 +802,71 @@ local function fail(reason)
 			})
 		end
 	end
+end
+
+-- The card waits here until the library has a window on screen. The intro dim
+-- is skipped too, so the pill never fades into a half-built menu.
+local function findLibraryGui()
+	local parents = {}
+	if gethui then
+		local ok, hidden = pcall(gethui)
+		if ok and hidden then
+			table.insert(parents, hidden)
+		end
+	end
+	local core = service("CoreGui")
+	if core then
+		table.insert(parents, core)
+	end
+	local player = Players and Players.LocalPlayer
+	if player then
+		local ok, playerGui = pcall(function()
+			return player:FindFirstChildOfClass("PlayerGui") or player:FindFirstChild("PlayerGui")
+		end)
+		if ok and playerGui then
+			table.insert(parents, playerGui)
+		end
+	end
+	for _, parent in ipairs(parents) do
+		local ok, list = pcall(function()
+			return parent:GetChildren()
+		end)
+		if ok and list then
+			for _, child in ipairs(list) do
+				local okName, name = pcall(function()
+					return child.Name
+				end)
+				local okClass, class = pcall(function()
+					return child.ClassName
+				end)
+				if okName and okClass and class == "ScreenGui" and name == "Voodoo" then
+					return child
+				end
+			end
+		end
+	end
+	return nil
+end
+
+local function waitForWindow(Library, seconds)
+	local deadline = os.clock() + (tonumber(seconds) or Config.GuiWait or 5)
+	repeat
+		local gui = nil
+		if Library and Library.GetGui then
+			local ok, root = pcall(Library.GetGui, Library)
+			gui = ok and root or nil
+		end
+		if not gui then
+			gui = findLibraryGui()
+		end
+		local splash = Library and Library.Splash
+		local introUp = splash and splash.Active or false
+		if gui and gui.Parent and not introUp then
+			return gui
+		end
+		sleep(0.05)
+	until os.clock() >= deadline
+	return nil
 end
 
 -- One file: try Base, then the mirror on the next attempt, and report which
@@ -932,9 +1002,6 @@ function run()
 		status("Opening the menu", 0.97)
 		if card then
 			card:SetProgress(1)
-			card:Close(function()
-				state.card = nil
-			end)
 		end
 		local menuOk, menuErr = pcall(menuChunk)
 		if not menuOk then
@@ -948,10 +1015,18 @@ function run()
 				})
 			end
 		end
-	else
+		-- The menu window is up now, so the card fades away into it.
+		waitForWindow(Library, Config.GuiWait)
+		status("Ready", 1)
 		if card then
-			card:SetProgress(1)
-			status("Ready", 1)
+			card:Close(function()
+				state.card = nil
+			end)
+		end
+	else
+		waitForWindow(Library, Config.GuiWait)
+		status("Ready", 1)
+		if card then
 			card:Close(function()
 				state.card = nil
 			end)
@@ -1052,8 +1127,8 @@ end
 local V = {}
 
 V.Name = "Voodoo"
-	V.Version = "1.11.0"
-V.Build = "2026.12.10"
+	V.Version = "1.12.0"
+V.Build = "2026.12.12"
 V.Debug = false
 
 V.Elements = {}        -- element factory functions, filled in by later sections
@@ -3380,7 +3455,10 @@ V.Splash = {
 	-- Short captions that tick across the progress bar. Replace the table to
 	-- make the intro report your own load steps.
 	Steps = { "Loading modules", "Building interface", "Polishing details", "Ready" },
-	Duration = 2.4,
+	Duration = 1.8,
+	-- The intro card is drawn at this fraction of its 360x264 layout, so it
+	-- reads as a small badge over the game instead of a full screen page.
+	Scale = 0.78,
 	Active = false,
 	Waiting = {},
 	Frame = nil,
@@ -3479,6 +3557,9 @@ function V.Splash.Play(callback, force)
 	local token = {}
 	splash.Token = token
 
+	-- The backdrop is a light dim, never a black cover: the game and the menu
+	-- stay readable behind the small intro, and no timer can leave a black
+	-- screen behind if the fade is lost.
 	local overlay = V.Util.New("TextButton", {
 		Name = "VoodooSplash",
 		BackgroundColor3 = V.Theme.Colors.Background,
@@ -3792,8 +3873,10 @@ function V.Splash.Play(callback, force)
 
 	-- Entrance: the panel fades up, the tile springs to full size, the wordmark
 	-- and byline rise into place, then the bar fills. Click or any key skips.
+	local cardScale = tonumber(splash.Scale) or 0.78
+	cardScale = V.Util.Clamp(cardScale, 0.4, 1.4)
 	local holderScale = V.Motion.ScaleOf(holder)
-	holderScale.Scale = 0.9
+	holderScale.Scale = cardScale * 0.92
 	local tileScale = V.Motion.ScaleOf(tile)
 	tileScale.Scale = 0.6
 	-- The mark flips upright as the tile springs in.
@@ -3802,11 +3885,11 @@ function V.Splash.Play(callback, force)
 	glowScaleA.Scale = 0.55
 	local glowScaleB = V.Motion.ScaleOf(glowB)
 	glowScaleB.Scale = 0.7
-	V.Motion.To(overlay, { BackgroundTransparency = 0 }, 0.3)
+	V.Motion.To(overlay, { BackgroundTransparency = 0.62 }, 0.3)
 	if hasGroup then
 		V.Motion.To(holder, { GroupTransparency = 0 }, 0.4)
 	end
-	V.Motion.To(holderScale, { Scale = 1 }, 0.6, V.Motion.Pop)
+	V.Motion.To(holderScale, { Scale = cardScale }, 0.6, V.Motion.Pop)
 	V.Motion.To(glowScaleA, { Scale = 1 }, 1.1, V.Motion.Pop)
 	V.Motion.To(glowScaleB, { Scale = 1 }, 1.2, V.Motion.Pop)
 	V.Motion.To(tileScale, { Scale = 1 }, 0.55, V.Motion.Pop, Enum.EasingDirection.Out, V.Motion.Duration(0.1))
@@ -3935,9 +4018,10 @@ function V.Splash.Play(callback, force)
 				end
 				callback = nil
 			end
-			-- Queued toasts obey the same cap as every other notification.
+			-- Queued toasts obey the same cap as every other notification, and a
+			-- broken one must not stop the intro from clearing itself.
 			for _, fn in ipairs(waiting) do
-				V.DeliverNotification(fn)
+				pcall(V.DeliverNotification, fn)
 			end
 		end
 		local function dispose()
@@ -3955,8 +4039,14 @@ function V.Splash.Play(callback, force)
 			dispose()
 			return
 		end
-		V.Motion.To(overlay, { BackgroundTransparency = 1 }, 0.34, V.Motion.Soft, Enum.EasingDirection.In)
-		V.Motion.To(holderScale, { Scale = 1.03 }, 0.3, V.Motion.Soft, Enum.EasingDirection.In)
+		-- Two ways out: the tween's own Completed signal, and the timer below.
+		-- Whichever arrives first destroys the overlay, and dispose is safe to
+		-- call twice.
+		local fade = V.Motion.To(overlay, { BackgroundTransparency = 1 }, 0.34, V.Motion.Soft, Enum.EasingDirection.In)
+		if fade and fade.Completed then
+			V.Connect(fade.Completed, dispose)
+		end
+		V.Motion.To(holderScale, { Scale = cardScale * 1.02 }, 0.3, V.Motion.Soft, Enum.EasingDirection.In)
 		-- The clouds sit beside the holder, so they need their own exit fade in
 		-- both the CanvasGroup and the fallback path.
 		V.Motion.To(glowA, { BackgroundTransparency = 1 }, 0.24)
@@ -3990,6 +4080,16 @@ function V.Splash.Play(callback, force)
 		V.Motion.After(0.36, dispose)
 	end
 	splash.Finish = finish
+
+	-- A lost or blocked timer must never leave the dim on screen. This later
+	-- watchdog closes the intro whatever happened to the schedule below.
+	if task and task.delay then
+		pcall(task.delay, math.max(0.2, splash.Duration) + 3.5, function()
+			if splash.Token == token and splash.Active then
+				finish()
+			end
+		end)
+	end
 
 	if instant then
 		-- Animations are off: hold the finished card for the configured time,
@@ -13622,6 +13722,13 @@ Library.Motion = V.Motion
 Library.Splash = V.Splash
 Library.State = V.State
 Library.ConfigFolder = V.ConfigFolder
+
+-- The ScreenGui the library draws into. A loader can wait on this to fade its
+-- own startup card only once the menu is really on screen.
+function Library:GetGui()
+	return V.EnsureRoot()
+end
+Library.GetRoot = Library.GetGui
 
 V.Library = Library
 

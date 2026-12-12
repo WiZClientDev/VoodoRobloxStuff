@@ -93,7 +93,7 @@ Studio) the file also builds straight away and reports the loader as skipped.
 ```lua
 local Window = Library:Window({
     Title = "VOODOO",
-    Subtitle = "v1.11.0",
+    Subtitle = "v1.12.0",
     Icon = "rbxassetid://0",          -- optional
     Theme = "Voodoo",                  -- see Library.ThemeOrder
     Accent = Color3.fromRGB(139, 92, 246),
@@ -137,8 +137,9 @@ small viewports; an inverted pair is put back in order rather than rejected.
 
 ## Startup intro
 
-The first window opens behind a short full-screen splash: two drifting accent
-clouds, a V-mark with a turning orbit and spark, the `VoodooLibrary` wordmark,
+The first window opens behind a small intro badge: a light dim over the game,
+two drifting accent clouds, a V-mark with a turning orbit and spark, the
+`VoodooLibrary` wordmark,
 `By Nubbihax` underneath, live `Loading modules` captions, a percentage, an
 elapsed clock and a progress bar that fills before the menu grows in underneath
 it. The logo tile flips upright as it springs in, a sheen crosses the name, a
@@ -152,9 +153,14 @@ built when it leaves, subject to the usual five-card cap.
 Library:PlaySplash()                        -- replay splash + window entrance
 Library:SetSplash(false)                    -- turn it off for this load
 Library:SetSplashText("MyHub", "By me")     -- change the wordmark and byline
-Library.Splash.Duration = 3.2               -- seconds before it starts leaving
+Library.Splash.Duration = 1.8               -- seconds before it starts leaving
+Library.Splash.Scale = 0.78                 -- badge size, 1 = full 360x264 card
 Library.Splash.Steps = { "Fetching", "Building", "Ready" }  -- captions
 ```
+
+The intro is a badge, not a wall: the dim stops at 38% cover, so the game and
+the menu stay readable behind it. It clears itself on time; a watchdog closes
+it even if the timer is lost, so it cannot leave a dark screen behind.
 
 `PlaySplash` replays the intro card and then the assembly of every visible
 window, so it is a full startup replay. `Window:ReplayEntrance()` does the
@@ -173,11 +179,13 @@ builds, and `example.lua` starts the loader when no library is loaded yet, so
 the loader always runs first. It fetches `Voodoo.lua` with a cache-busting
 query, retries each download with a second host (jsDelivr) as a mirror, checks
 that the answer is Lua and not an error page, then starts the library and a
-menu. While it works it shows its own card: an
-accent mark with a ring and an orbiting dot, the build you are loading, a
-percentage, a progress bar with a moving sheen, a stage caption, a live elapsed
-clock and a **Retry (R)** button when every attempt fails. The card scales with
-the viewport, so it stays readable on a small screen.
+menu. While it works it shows a small pill in the bottom centre: a ring with
+an orbiting dot and the letter V, the name, the build, a percentage, one stage
+caption and a progress bar with a moving sheen. It has no backdrop, so the game
+is never covered in black. When the library's own window is on screen the pill
+fades away into the menu. A failed attempt grows the pill and shows a
+**Retry (R)** button with the URL it tried. The pill scales with the viewport,
+so it stays readable on a small screen.
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/WiZClientDev/VoodoRobloxStuff/main/Loader/loader.lua"))()
@@ -204,16 +212,17 @@ Settings sit at the top of the loader:
 
 ```lua
 local Config = {
-    Version = "1.5.0",        -- loader build, shown on the card
+    Version = "1.6.0",        -- loader build, shown on the card
     Base = ".../Voodoo",      -- folder with Voodoo.lua and the menu
     Mirror = "...",           -- second host for the retries
     Library = "/Voodoo.lua",
     Menu = "/example.lua",    -- false loads the library only
-    Required = "1.11.0",      -- build the menu expects
+    Required = "1.12.0",      -- build the menu expects
     Card = true,              -- false skips the card entirely
     Scale = true,             -- fit the card to the viewport
     Retries = 3,
-    MinimumShow = 1.1,        -- keep a fast load on screen this long
+    MinimumShow = 0.9,        -- keep a fast load on screen this long
+    GuiWait = 5,              -- seconds to wait for the menu window
     OnReady = nil,            -- function(Library) before the menu starts
 }
 ```
@@ -222,8 +231,10 @@ Press **R** to retry a failed download and **Escape** to drop the card. A failed
 download names the URL it tried, so a wrong path shows in the card, not only in
 the console.
 
-The card sits below the library's splash, so the intro still plays when the
-loader hands over. The menu is started with `getgenv().Voodoo` already set, so it
+The pill stays on screen until the library's window exists and its intro has
+left, then it fades away into that window; `GuiWait` caps the wait, so a menu
+that draws nothing still loses the pill. The menu is started with
+`getgenv().Voodoo` already set, so it
 reuses the library the loader downloaded instead of fetching it again. The
 loader also publishes `getgenv().VoodooLoader` (`Version`, `Required`, `State`,
 `Library`, `Error`, `Started`, `Finished`), so another script can see what
@@ -583,6 +594,7 @@ Library:SetBlur(true)              Library:SetWatermark(true)
 Library:SetKeybindList(true)       Library:ToggleKeybindList()
 Library:PlaySplash(fn)             Library:SetSplash(true)
 Library:SetSplashText("Hub", "By me")
+Library:GetGui()                    -- the ScreenGui the library draws into
 Library:Loading({ Title = "Work" })  -- blocking card; see Loading card
 
 Library:Get("walk_speed")           Library:Set("walk_speed", 32)
